@@ -96,8 +96,8 @@ export async function populateDemo(db: Database, actorId: string, updateExisting
             values.summary ??
             (type === 'pages'
               ? index
-                ? 'Explore ' + values.title + ' with ZEDOTECH Design.'
-                : '了解 ZEDOTECH Design 的' + values.title + '。'
+                ? 'Explore ' + values.title + ' with Silver Demo.'
+                : '了解 Silver 示範家居的' + values.title + '。'
               : (published?.seo?.description ?? '')),
         },
         page: pages ? mergePage(published?.page, pages[index], slug) : (published?.page ?? null),

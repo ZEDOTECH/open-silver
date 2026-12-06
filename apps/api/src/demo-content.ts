@@ -1,4 +1,4 @@
-/** Editorial fixtures for the explicitly labelled ZEDOTECH furniture demo. */
+/** Editorial fixtures for the explicitly labelled Silver furniture demo. */
 export type DemoItem = {
   type: string;
   slug: string;
@@ -38,8 +38,8 @@ export function demoItems(
       body,
       image: media[key],
       alt: en
-        ? 'Original furniture illustration for the ZEDOTECH demo; not a product photograph.'
-        : 'ZEDOTECH 家具展示原創示意圖，非實際商品照片。',
+        ? 'Original furniture illustration for the Silver demo; not a product photograph.'
+        : 'Silver 家具展示原創示意圖，非實際商品照片。',
       spacing: 'generous',
     });
   const list = (id: string, title: string, model: string) =>
@@ -130,8 +130,8 @@ export function demoItems(
         'about-hero',
         en ? 'Room for better everyday living.' : '為日常，留一個更好的位置。',
         en
-          ? 'ZEDOTECH Design is a fictional furniture and lifestyle brand created to demonstrate how a complete business website works.'
-          : 'ZEDOTECH Design 在這個網站中，是用來展示完整企業官網的家具／生活示範品牌。',
+          ? 'Silver Demo is a fictional furniture and lifestyle brand created to demonstrate how a complete business website works.'
+          : 'Silver 示範家居 在這個網站中，是用來展示完整企業官網的家具／生活示範品牌。',
         'ABOUT / THE DEMO BRAND',
       ),
       notice(en),
@@ -296,7 +296,7 @@ export function demoItems(
       type: 'site',
       slug: 'company',
       zh: {
-        title: 'ZEDOTECH Design',
+        title: 'Silver 示範家居',
         tagline: '讓好的想法，成為日常。',
         email: 'hello@example.com',
         address: '台北市・Taipei',
@@ -304,7 +304,7 @@ export function demoItems(
         show_theme_switcher: true,
       },
       en: {
-        title: 'ZEDOTECH Design',
+        title: 'Silver Demo',
         tagline: 'Good ideas, made everyday.',
         email: 'hello@example.com',
         address: 'Taipei, Taiwan',
@@ -455,7 +455,7 @@ export function demoItems(
         title: '小空間家具挑選：先留動線，再決定尺寸',
         summary: '從量測、日常活動與收納需求開始，讓有限空間保有餘裕。',
         image: media.living,
-        author: 'ZEDOTECH 示範編輯',
+        author: 'Silver 示範編輯',
         date: '2026-10-26',
         body: '<h2>先想清楚，空間每天要做什麼</h2><p>小空間不一定需要更少家具，而是需要清楚的優先順序。先列出工作、用餐、休息與收納等活動，確認哪些每天發生、哪些可以共用位置。</p><h2>量外框，也量使用範圍</h2><p>除了桌子或沙發本身，還要考慮椅子後退、門片開啟與走路的位置。可用紙膠帶在地面標出家具外框，實際走一遍，再確認比例是否舒服。</p><h2>把收納分成常用與偶爾使用</h2><p>常用物品放在容易取得的位置；偶爾使用的物品集中收納。開放層架不必填滿，適度留白能幫助辨識物件，也方便日後調整。</p><h2>讓配置有下一步</h2><p>先放入最重要的家具，觀察生活習慣後再補齊其他物件。本網站 Balance、Flow、Origin 為示範系列，可用來理解不同尺度與用途；真實尺寸與使用限制應依實際商品確認。</p>',
       },
@@ -464,7 +464,7 @@ export function demoItems(
         summary:
           'Start with measurements, daily activities and storage needs to keep a compact room comfortable.',
         image: media.living,
-        author: 'ZEDOTECH Demo Editorial',
+        author: 'Silver Demo Editorial',
         date: '2026-10-26',
         body: '<h2>Start with what happens every day</h2><p>A compact room needs clear priorities. List working, eating, resting and storage activities, then identify what happens daily and what can share a location.</p><h2>Measure use, not only the footprint</h2><p>Allow for a chair moving back, a door opening and people walking past. Mark furniture outlines on the floor with tape and walk through the arrangement before deciding.</p><h2>Separate everyday and occasional storage</h2><p>Keep frequent items within easy reach and group occasional items together. Leave gaps on open shelves so objects are easy to identify and rearrange.</p><h2>Leave room for the next decision</h2><p>Place essential pieces first, observe your routines and add others later. Balance, Flow and Origin are fictional examples for comparing uses; confirm real dimensions and limits with the actual supplier.</p>',
       },
@@ -476,7 +476,7 @@ export function demoItems(
         title: '家具材質與保養：從辨識表面開始',
         summary: '木質表面與織物的日常整理，先看材質說明，再選擇清潔方式。',
         image: media.materials,
-        author: 'ZEDOTECH 示範編輯',
+        author: 'Silver 示範編輯',
         date: '2026-10-26',
         body: '<h2>外觀看起來相似，照顧方式可能不同</h2><p>實木、貼皮與其他飾面可能有接近的色調，但對水分、熱度與清潔劑的反應不一定相同。保留商品說明，先辨識表面處理，再決定清潔方式。</p><h2>日常整理，先從溫和方式開始</h2><p>依產品指引使用合適的軟布，避免讓水分長時間停留。杯具與熱食是否需要隔墊、表面是否可使用特定保養品，都應以製造商說明為準。</p><h2>織物先確認清潔標示</h2><p>可拆下的布套不一定可水洗。先確認標示、色牢度與乾燥方式；遇到污漬時，避免在不清楚材質的情況下大範圍使用清潔劑。</p><h2>把保養條件納入選擇</h2><p>如果家中有孩童、寵物或高頻使用需求，除了外觀，也應比較清潔限制與替換方式。本文為一般性示範內容，實際維護請遵循商品指引。</p>',
       },
@@ -485,7 +485,7 @@ export function demoItems(
         summary:
           'Read material and care instructions before choosing how to clean wood-tone surfaces and textiles.',
         image: media.materials,
-        author: 'ZEDOTECH Demo Editorial',
+        author: 'Silver Demo Editorial',
         date: '2026-10-26',
         body: '<h2>Similar appearances can need different care</h2><p>Solid wood, veneer and other finishes can look alike but respond differently to moisture, heat and cleaning products. Keep the product instructions and identify the finish first.</p><h2>Begin with the recommended gentle method</h2><p>Use a suitable soft cloth as directed and avoid leaving moisture on surfaces. Follow the manufacturer’s guidance for mats, hot objects and care products.</p><h2>Check textile labels</h2><p>A removable cover is not necessarily washable. Check the cleaning label, colourfastness and drying instructions before treating stains or using a cleaner across a large area.</p><h2>Include care in the decision</h2><p>For children, pets or frequent use, compare cleaning restrictions and replacement options alongside appearance. This is general demo editorial content; actual product instructions take priority.</p>',
       },
@@ -497,7 +497,7 @@ export function demoItems(
         title: '品牌設計理念：讓每個細節回應日常',
         summary: '從比例、材質資訊與彈性配置，理解這個示範品牌的設計思考。',
         image: media.origin,
-        author: 'ZEDOTECH 示範編輯',
+        author: 'Silver 示範編輯',
         date: '2026-10-26',
         body: '<h2>設計從問題開始</h2><p>一件家具放進房間後，是否方便拿取物品、是否影響動線、是否符合使用習慣，都比單獨觀看時的造型更具體。示範品牌把這些問題放在選擇之前。</p><h2>比例讓用途更清楚</h2><p>工作桌、沙發與層架各自有不同任務。透過高度、深度與周圍留白，可以幫助使用者理解一個區域應該如何使用。</p><h2>把資訊說明白，也是設計的一部分</h2><p>規格、材質與維護條件應該容易找到。這個網站使用一致的產品列表與詳情結構，示範如何讓訪客從印象走向理解。</p><h2>讓網站也能持續調整</h2><p>品牌會成長，內容也會改變。透過 Silver 的後台整理產品、文章與頁面，示範企業如何持續維護自己的網站。所有家具內容均為展示用途；實際建站服務請見網站建置頁。</p>',
       },
@@ -506,7 +506,7 @@ export function demoItems(
         summary:
           'Explore the demo brand’s approach to proportion, clear material information and flexible arrangements.',
         image: media.origin,
-        author: 'ZEDOTECH Demo Editorial',
+        author: 'Silver Demo Editorial',
         date: '2026-10-26',
         body: '<h2>Design begins with a question</h2><p>Can people reach what they need? Does a piece interrupt circulation? Does it suit daily routines? The demo brand places these practical questions before standalone appearance.</p><h2>Proportion explains purpose</h2><p>A desk, sofa and shelf have different tasks. Height, depth and the space around them help people understand how each area works.</p><h2>Clear information is part of design</h2><p>Dimensions, materials and care requirements should be easy to find. Consistent product lists and detail pages illustrate the journey from a first impression to understanding.</p><h2>Let the website evolve as well</h2><p>Brands grow and content changes. Silver demonstrates managing products, stories and pages through a CMS. Furniture is illustrative only; real website services are described on Website Services.</p>',
       },

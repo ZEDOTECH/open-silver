@@ -1074,7 +1074,7 @@ details p {
   min-width: 180px;
 }
 
-/* ZEDOTECH business-card palette: warm yellow, graphite and curved corners. */
+/* Signal palette: warm yellow, graphite and curved corners. */
 .demo-switch a {
   display: inline-flex;
   align-items: center;
@@ -1403,62 +1403,44 @@ details p {
   height: 50px;
   display: block;
 }
-.brand-mark-secondary {
-  stroke: var(--mark-base, var(--ink));
+.site .wordmark .brand-name {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
-.brand-type {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
+/* Default wordmark (no uploaded logo): monogram badge in the theme's accent colours. */
+.site .wordmark .logo-monogram {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--mark-color, var(--accent));
+  color: var(--mark-fg, #fff);
+  font: 800 24px/1 Arial, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  letter-spacing: 0;
 }
-.brand-title {
-  display: block;
-  white-space: nowrap;
-  font-size: 30px;
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -1.5px;
-}
-.brand-descriptor {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 4.6px;
-}
-.brand-descriptor i {
-  display: block;
-  width: 22px;
-  height: 2px;
-  background: var(--mark-highlight, #c29405);
-}
-.brand-descriptor::after {
-  content: '';
-  width: 22px;
-  height: 2px;
-  background: var(--mark-highlight, #c29405);
+.site.editorial .wordmark .logo-monogram {
+  border-radius: 0;
+  font-family: Georgia, 'Noto Serif TC', serif;
+  font-style: italic;
+  font-weight: 700;
 }
 .studio .logo-icon {
   --mark-color: #254c3e;
-  --mark-base: #8c9f78;
+  --mark-fg: #fff;
 }
 .graphite {
-  --mark-highlight: #ffcb2f;
   --mark-color: #ffcb2f;
-  --mark-base: #f4f4f6;
+  --mark-fg: #303034;
 }
 .signal {
-  --mark-highlight: #c29405;
   --mark-color: #303034;
-  --mark-base: #e6ac00;
+  --mark-fg: #ffcb2f;
 }
 .site:is(.graphite, .signal) .site-footer {
-  --mark-highlight: #ffcb2f;
   --mark-color: #ffcb2f;
-  --mark-base: #f4f4f6;
+  --mark-fg: #303034;
 }
 @media (max-width: 640px) {
   .site .wordmark {
@@ -1474,20 +1456,13 @@ details p {
     font-size: 6px;
     letter-spacing: 1.3px;
   }
-  .brand-type {
-    gap: 8px;
+  .site .wordmark .logo-monogram {
+    width: 40px;
+    height: 40px;
+    font-size: 22px;
   }
-  .brand-title {
-    font-size: 27px;
-  }
-  .brand-descriptor {
-    font-size: 8px;
-    letter-spacing: 4px;
-    gap: 8px;
-  }
-  .brand-descriptor i,
-  .brand-descriptor::after {
-    width: 19px;
+  .site .wordmark .brand-name {
+    font-size: 21px;
   }
 }
 

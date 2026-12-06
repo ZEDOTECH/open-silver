@@ -148,7 +148,7 @@ function App() {
   return (
     <div className="app-shell">
       <aside className={'sidebar ' + (mobile ? 'is-open' : '')}>
-        <a className="brand" aria-label="ZEDOTECH Design，返回工作概覽" {...go('dashboard')}>
+        <a className="brand" aria-label="Silver，返回工作概覽" {...go('dashboard')}>
           <AdminBrand />
         </a>
         <div className="workspace">

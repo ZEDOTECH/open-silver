@@ -202,58 +202,38 @@ h3 {
 .admin-brand {
   --logo-size: 38px;
   --logo-name-size: 22px;
-  --logo-secondary: #8c9f78;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   color: var(--brand);
   flex-shrink: 0;
 }
-.admin-brand svg {
+.admin-brand-mark {
   width: var(--logo-size);
   height: var(--logo-size);
   flex-shrink: 0;
-}
-.admin-brand-secondary {
-  stroke: var(--logo-secondary);
-}
-.admin-brand .admin-brand-type {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 28%;
+  background: var(--brand);
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: calc(var(--logo-size) * 0.58);
+  font-weight: 900;
+  line-height: 1;
 }
 .admin-brand .admin-brand-name {
   font-family: Arial, sans-serif;
   font-size: var(--logo-name-size);
-  font-weight: 900;
-  letter-spacing: -1.1px;
-  line-height: 0.95;
-  white-space: nowrap;
-}
-.admin-brand .admin-brand-descriptor {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: Arial, sans-serif;
-  font-size: 7px;
-  letter-spacing: 3px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
   line-height: 1;
-}
-.admin-brand-descriptor i {
-  width: 14px;
-  height: 2px;
-  background: var(--logo-secondary);
+  white-space: nowrap;
 }
 .login-story .admin-brand {
   --logo-size: 52px;
-  --logo-name-size: 32px;
+  --logo-name-size: 34px;
   gap: 14px;
-}
-.login-story .admin-brand .admin-brand-descriptor {
-  font-size: 9px;
-  letter-spacing: 5px;
-  gap: 10px;
 }
 .login-mobile-brand {
   display: none;

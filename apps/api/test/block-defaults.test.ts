@@ -181,11 +181,13 @@ test('Site header/footer: logo image, footer note and copyright with {year}', ()
       nav: null,
       mediaUrl: (id: string) => `/m/${id}`,
     });
-  assert.ok(header({}).includes('class="logo-icon"'));
+  const plain = header({});
+  assert.ok(plain.includes('class="logo-icon logo-monogram"'));
+  assert.ok(plain.includes('>A</span>') && plain.includes('Acme'));
   const withLogo = header({ logo });
   assert.ok(withLogo.includes(`<img class="logo-image" src="/m/${logo}" alt="Acme"/>`));
   assert.ok(!withLogo.includes('logo-icon'));
-  // Without a media resolver the built-in mark is kept.
+  // Without a media resolver the default wordmark is kept.
   assert.ok(
     html(SiteHeader, { site: { ...site, logo }, homeHref: '/', nav: null }).includes('logo-icon'),
   );
