@@ -91,7 +91,9 @@ export function PageEditor({
   const frame = useSiteFrame(locale);
   // The editor overlays the form; start at the top even when the page was scrolled (or a deep link
   // restored a scroll position), otherwise its header and canvas sit above the viewport.
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   const themeState = useMemo(
     () => ({
       theme,
