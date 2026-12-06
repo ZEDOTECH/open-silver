@@ -32,7 +32,7 @@ import {
   useSiteFrame,
 } from './canvas';
 import { useRouter } from './router';
-import { StatusPill, translationStatus } from './status';
+import { StatusPill, localeLongName, translationStatus } from './status';
 import { confirmLeave, useUnsaved } from './unsaved';
 
 type User = { role: string };
@@ -352,13 +352,13 @@ export function LayoutEditor({
                 ))}
             </div>
             <p className="muted">
-              修訂版本 {form.expectedRevision} · {locale}
+              修訂版本 {form.expectedRevision}
               {dirty ? ' · 有未儲存的修改' : ''}
             </p>
             {!readOnly && (
               <>
                 <p className="layout-publish-note">
-                  儲存草稿不會影響網站；按「發布」後，<strong>所有前台頁面</strong>
+                  「儲存草稿」不會改變網站；按「發布到所有頁面」後，<strong>所有前台頁面</strong>
                   的頁首與頁尾會同時更新。
                 </p>
                 <button className="button full" disabled={busy} onClick={publish}>
@@ -379,7 +379,7 @@ export function LayoutEditor({
                   className={locale === l ? 'selected' : ''}
                   onClick={() => switchLocale(l)}
                 >
-                  {l === 'zh-TW' ? '繁體中文' : 'English'}
+                  {localeLongName(l)}
                 </button>
               ))}
             </div>

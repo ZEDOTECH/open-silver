@@ -3,7 +3,7 @@ import { collectionPath, entryPath, siteUrl } from '@silver/contracts';
 import { api } from './api';
 import { useRouter } from './router';
 import { storedTheme } from './canvas';
-import { StatusPill, translationStatus, WEB_URL } from './status';
+import { StatusPill, localeName, translationStatus, WEB_URL } from './status';
 
 export function WebsiteStructure({ select, report }: any) {
   const { link } = useRouter();
@@ -99,7 +99,7 @@ export function WebsiteStructure({ select, report }: any) {
                           }) || '/';
                         return (
                           <div key={t.locale}>
-                            <span className="locale-chip">{t.locale}</span>
+                            <span className="locale-chip">{localeName(t.locale)}</span>
                             {t.published ? (
                               <a
                                 className="text-link small"

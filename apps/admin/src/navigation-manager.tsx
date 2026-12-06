@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { allAdminContent, api, send } from './api';
+import { StatusPill, localeLongName, translationStatus } from './status';
 import { confirmLeave, useUnsaved } from './unsaved';
+
+const KIND_HELP: Record<string, string> = {
+  page: '網站頁面：連到後台建立的一般頁面，頁面改網址時選單會自動跟著更新。',
+  collection: '內容列表：連到某類內容的列表頁，例如所有最新消息。',
+  external: '自訂／外部連結：輸入完整網址（例如 https://…），或站內路徑（例如 /about）。',
+};
 
 export function NavigationManager({ report, notify }: any) {
   const [items, setItems] = useState<any[]>([]),
@@ -132,7 +139,7 @@ export function NavigationManager({ report, notify }: any) {
           <div className="eyebrow">SITE NAVIGATION</div>
           <h1>導覽選單</h1>
           <p>
-            此處統一設定所有選單連結與順序。頁面目標會隨網址變更自動更新；下架或缺少翻譯時不會顯示。
+            這裡設定網站最上方的選單（頁首），所有頁面共用。連到頁面的項目會隨頁面網址自動更新；該語言未發布時不會顯示。封存的項目可從「檢視已封存」還原。
           </p>
         </div>
         <button className="button" disabled={!structure || busy} onClick={() => edit(null)}>
@@ -154,7 +161,7 @@ export function NavigationManager({ report, notify }: any) {
                     )
                   }
                 >
-                  {language === 'en' ? 'English' : '繁體中文'}
+                  {localeLongName(language)}
                 </button>
               ))}
             </div>
@@ -183,6 +190,7 @@ export function NavigationManager({ report, notify }: any) {
                 <option value="collection">內容列表</option>
                 <option value="external">自訂／外部連結</option>
               </select>
+              <small className="muted">{KIND_HELP[form.target.kind]}</small>
             </label>
             {form.target.kind === 'page' && (
               <label>
@@ -236,6 +244,9 @@ export function NavigationManager({ report, notify }: any) {
                 />
               </label>
             )}
+            <p className="muted">
+              「儲存草稿」只存起來，不會改變網站上的選單；「儲存並發布」會讓這個語言的選單項目立即顯示在網站上。
+            </p>
             <button className="button" onClick={() => save(true)}>
               儲存並發布
             </button>{' '}
@@ -269,6 +280,11 @@ export function NavigationManager({ report, notify }: any) {
         >
           {archived ? '返回使用中選單' : '檢視已封存'}
         </button>
+        {!archived && (
+          <p className="muted">
+            順序（↑↓）即網站選單由左到右的順序。調整後會立即儲存並套用到網站，不需另外發布；尚未發布的項目不會顯示，但仍佔有順位。
+          </p>
+        )}
         <div className="table-wrap">
           <table>
             <thead>
@@ -314,7 +330,7 @@ export function NavigationManager({ report, notify }: any) {
                   <td>
                     {item.translations.map((t: any) => (
                       <div key={t.locale}>
-                        {t.locale} · {t.published ? '已發布' : '草稿'}
+                        <StatusPill status={translationStatus(item, t.locale)} locale={t.locale} />
                       </div>
                     ))}
                   </td>

@@ -149,20 +149,47 @@ export class ApiController {
   @Get('admin/site-structure') async structureAdmin() {
     return this.website.adminStructure();
   }
-  @Get('admin/dashboard') async dashboard() {
-    const [rows, recent, media] = await Promise.all([
+  @Get('admin/dashboard') async dashboard(@Req() req: Request) {
+    const user = await this.security.user(req);
+    // Site settings and menu items are not "content" in the recent list.
+    const listed = { archived: false, model: { key: { notIn: ['site', 'navigation'] } } };
+    const [rows, touched, pendingIds, media, unread] = await Promise.all([
       this.db.$queryRaw<
         any[]
       >`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM "Translation" t WHERE t."entryId" = e.id AND t.published IS NOT NULL))::int AS published, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM "Translation" t WHERE t."entryId" = e.id AND t.draft IS DISTINCT FROM t.published))::int AS drafts FROM "Entry" e WHERE NOT e.archived`,
-      this.db.entry.findMany({
-        where: { archived: false },
-        include: { model: true, translations: true },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
+      // Most recently saved translations; a few extra so that five distinct entries remain.
+      this.db.translation.findMany({
+        where: { entry: listed },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        select: { entryId: true },
+        take: 40,
       }),
+      // Entries with a language whose draft is not live yet (never published, or changed since).
+      this.db.$queryRaw<
+        { id: string }[]
+      >`SELECT e.id FROM "Entry" e WHERE NOT e.archived AND EXISTS (SELECT 1 FROM "Translation" t WHERE t."entryId" = e.id AND t.draft IS DISTINCT FROM t.published) ORDER BY (SELECT MAX(t."updatedAt") FROM "Translation" t WHERE t."entryId" = e.id) DESC, e.id LIMIT 5`,
       this.db.media.count({ where: { archived: false } }),
+      user.role === 'EDITOR' ? null : this.db.inquiry.count({ where: { status: 'NEW' } }),
     ]);
-    return { data: { ...rows[0], recent, media } };
+    const recentIds = [...new Set(touched.map((t) => t.entryId))].slice(0, 5);
+    const wanted = [...new Set([...recentIds, ...pendingIds.map((p) => p.id)])];
+    const entries = wanted.length
+      ? await this.db.entry.findMany({
+          where: { id: { in: wanted } },
+          include: { model: true, translations: true },
+        })
+      : [];
+    const byId = new Map(entries.map((e) => [e.id, withStatus(e)]));
+    const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((e) => !!e);
+    return {
+      data: {
+        ...rows[0],
+        recent: pick(recentIds),
+        pending: pick(pendingIds.map((p) => p.id)),
+        media,
+        unreadInquiries: unread,
+      },
+    };
   }
   @Post('admin/navigation/order') async reorderNavigation(
     @Body() body: unknown,
@@ -187,7 +214,8 @@ export class ApiController {
         singleton: m.singleton,
         fields: (m.fields as Field[])
           .filter((f) => f.public && !f.disabled)
-          .map((f) => ({
+          // Editor guidance stays in the admin.
+          .map(({ help: _help, ...f }) => ({
             ...f,
             filterable:
               f.filterable ||
@@ -418,7 +446,7 @@ export class ApiController {
         singleton: m.singleton,
         fields: (m.fields as unknown as Field[])
           .filter((f) => f.public && !f.disabled)
-          .map((f) => ({
+          .map(({ help: _help, ...f }) => ({
             ...f,
             filterable:
               f.filterable ||

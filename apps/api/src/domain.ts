@@ -29,6 +29,8 @@ export const fieldSchema = z
     target: keySchema.optional(),
     multiple: z.boolean().default(false),
     filterable: z.boolean().default(false),
+    /** Guidance shown to editors under the field on the editing form. */
+    help: z.string().trim().max(200).optional(),
   })
   .strict()
   .superRefine((f, c) => {

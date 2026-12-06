@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { API, api, send } from './api';
 import { Pagination } from './pagination';
+import { localeName } from './status';
 import { confirmLeave, useUnsaved } from './unsaved';
 
 export function MediaManager({ report, notify }: any) {
@@ -38,7 +39,7 @@ export function MediaManager({ report, notify }: any) {
         <div>
           <div className="eyebrow">MEDIA LIBRARY</div>
           <h1>媒體資料庫</h1>
-          <p>管理品牌素材、替代文字及使用位置。未使用素材可封存，原始檔仍可還原。</p>
+          <p>上傳圖片與 PDF，供各類內容引用。可為圖片填寫「圖片說明（替代文字）」，並查看每個檔案被哪些內容使用。沒有被使用的檔案可封存，之後能從「檢視已封存素材」還原。</p>
         </div>
       </div>
       <section className="panel form-panel">
@@ -51,7 +52,7 @@ export function MediaManager({ report, notify }: any) {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="檔名或替代文字"
+              placeholder="檔名或圖片說明"
             />
           </label>
           <label>
@@ -108,7 +109,7 @@ export function MediaManager({ report, notify }: any) {
               setEdit(null);
               setBaseline('');
               await load();
-              notify('替代文字已更新');
+              notify('圖片說明已更新');
             } catch (e) {
               report(e);
             } finally {
@@ -118,12 +119,15 @@ export function MediaManager({ report, notify }: any) {
         >
           <h2>{edit.filename}</h2>
           <label>
-            替代文字
+            圖片說明（替代文字）
             <textarea
               maxLength={300}
               value={edit.alt}
               onChange={(e) => setEdit({ ...edit, alt: e.target.value })}
             />
+            <small className="muted">
+              給看不到圖片的訪客（螢幕閱讀器）與搜尋引擎看的簡短描述，例如「淺色木質餐桌與四張椅子」。
+            </small>
           </label>
           <button className="button" disabled={busy}>
             儲存
@@ -145,11 +149,12 @@ export function MediaManager({ report, notify }: any) {
       {usage && (
         <section className="panel form-panel">
           <h2>素材使用位置</h2>
+          <p className="muted">以下內容正在使用這個檔案。要封存檔案，需先從這些內容中移除它。</p>
           {usage.length ? (
             <ul>
               {usage.map((u, i) => (
                 <li key={i}>
-                  {u.model} · {u.title} · {u.locale} · {u.published ? '已發布' : '草稿'}{' '}
+                  {u.model} · {u.title} · {localeName(u.locale)} · {u.published ? '已發布' : '草稿'}{' '}
                   {u.archived ? '（已封存內容）' : ''}
                 </li>
               ))}
@@ -173,7 +178,7 @@ export function MediaManager({ report, notify }: any) {
             <div>
               <strong>{m.filename}</strong>
               <small>
-                {Math.round(m.size / 1024)} KB · {m.alt || '尚未設定替代文字'}
+                {Math.round(m.size / 1024)} KB · {m.alt || '尚未填寫圖片說明'}
               </small>
               <button
                 className="text-link"
@@ -184,7 +189,7 @@ export function MediaManager({ report, notify }: any) {
                   setBaseline(JSON.stringify(value));
                 }}
               >
-                編輯替代文字
+                編輯圖片說明（替代文字）
               </button>
               <button
                 className="text-link"
@@ -201,7 +206,13 @@ export function MediaManager({ report, notify }: any) {
               <button
                 className="text-link"
                 disabled={busy || (!archived && m._count.references > 0)}
-                title={m._count.references ? '請先移除內容中的引用' : ''}
+                title={
+                  archived
+                    ? '還原後可再次在內容中選用'
+                    : m._count.references
+                      ? '這個檔案仍被內容使用，請先從內容中移除後才能封存'
+                      : '封存後會從列表隱藏，可從「檢視已封存素材」還原'
+                }
                 onClick={async () => {
                   setBusy(true);
                   try {
@@ -223,7 +234,7 @@ export function MediaManager({ report, notify }: any) {
       </div>
       {!items.length && (
         <section className="panel form-panel">
-          <p>沒有符合條件的素材。</p>
+          <p>{archived ? '沒有已封存的素材。' : '沒有符合條件的素材。可用上方「上傳素材」新增。'}</p>
         </section>
       )}
       <Pagination page={page} total={total} onChange={setPage} busy={busy} />

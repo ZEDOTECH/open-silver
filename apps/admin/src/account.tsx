@@ -13,7 +13,13 @@ export function Account({ user, report, notify }: any) {
         <div>
           <h1>我的帳號</h1>
           <p>
-            {user.name} · {user.email}
+            {user.name} · {user.email} ·{' '}
+            {({ BUILDER: '建置人員', ADMIN: '企業管理者', EDITOR: '企業編輯者' } as any)[
+              user.role
+            ] ?? user.role}
+          </p>
+          <p className="muted">
+            你可以在這裡變更自己的登入密碼，變更後其他裝置會自動登出。姓名、電子信箱與角色無法自行修改。
           </p>
         </div>
       </div>

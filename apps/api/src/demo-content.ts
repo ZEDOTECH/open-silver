@@ -12,9 +12,19 @@ export const blogModel = {
   nameEn: 'Blog',
   fields: [
     { key: 'title', label: '文章標題', type: 'text', required: true },
-    { key: 'summary', label: '文章摘要', type: 'text' },
+    {
+      key: 'summary',
+      label: '文章摘要',
+      type: 'text',
+      help: '顯示在文章列表與搜尋結果，建議 80 字以內。',
+    },
     { key: 'body', label: '文章內文', type: 'richtext' },
-    { key: 'image', label: '封面圖片', type: 'image' },
+    {
+      key: 'image',
+      label: '封面圖片',
+      type: 'image',
+      help: '顯示在列表與文章頂端，建議橫式 1600×900 像素。',
+    },
     { key: 'author', label: '作者', type: 'text' },
     { key: 'date', label: '文章日期', type: 'date' },
   ],

@@ -56,7 +56,7 @@ export function AssetPicker({
     <div className="asset-picker">
       <input
         aria-label="搜尋可選素材"
-        placeholder="搜尋檔名或替代文字…"
+        placeholder="搜尋檔名或圖片說明…"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -64,7 +64,7 @@ export function AssetPicker({
         }}
       />
       <select aria-label="選擇素材" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-        <option value="">未選擇素材</option>
+        <option value="">（不使用素材）</option>
         {selected && !items.some((m) => m.id === selected.id) && (
           <option value={selected.id}>{selected.filename}</option>
         )}
@@ -74,6 +74,11 @@ export function AssetPicker({
           </option>
         ))}
       </select>
+      {!total && !error && (
+        <small className="muted">
+          媒體庫中沒有符合的素材。請先到左側「媒體資料庫」上傳，再回來選擇。
+        </small>
+      )}
       <div className="asset-picker-pages">
         <button
           type="button"
@@ -84,7 +89,7 @@ export function AssetPicker({
           上一頁
         </button>
         <small>
-          {page} / {Math.max(1, Math.ceil(total / 12))}
+          第 {page} / {Math.max(1, Math.ceil(total / 12))} 頁，共 {total} 個
         </small>
         <button
           type="button"

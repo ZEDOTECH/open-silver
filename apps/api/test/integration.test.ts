@@ -133,6 +133,7 @@ test(
             },
           });
           const modelIds: string[] = [];
+          const entryIds: string[] = [];
           const legacy = await db.audit.create({
             data: { actorId: member.id, action: 'legacy.fixture', subjectId: 'audit-fixture' },
           });
@@ -156,7 +157,11 @@ test(
           try {
             const saved = await service.saveModel(
               {
-                definition: { key: 'audit_fixture', name: 'Audit fixture', fields: [] },
+                definition: {
+                  key: 'audit_fixture',
+                  name: 'Audit fixture',
+                  fields: [{ key: 'headline', label: '標語', type: 'text' }],
+                },
                 expectedVersion: 0,
               },
               member.id,
@@ -170,6 +175,17 @@ test(
               'system:test',
             );
             modelIds.push(system.data.id);
+            const entry = await service.save(
+              'audit_fixture',
+              {
+                locale: 'zh-TW',
+                slug: 'audit-entry',
+                data: { headline: '稽核測試內容' },
+                expectedRevision: 0,
+              },
+              member.id,
+            );
+            entryIds.push(entry.data.entryId);
             const snapshot = await db.audit.findFirstOrThrow({
               where: { subjectId: saved.data.id },
             });
@@ -194,6 +210,20 @@ test(
             assert.equal(rows.find((r: any) => r.actorId === twin.id).actor.name, '同名成員');
             assert.equal(rows.find((r: any) => r.id === missing.id).actor.name, '未知成員');
             assert.equal(rows.find((r: any) => r.id === missing.id).actor.status, 'MISSING');
+            // Subjects resolve to readable names in one batch; vanished targets say so.
+            assert.deepEqual(historical.subject, {
+              kind: 'model',
+              name: 'Audit fixture',
+              model: null,
+            });
+            assert.deepEqual(
+              rows.find(
+                (r: any) => r.subjectId === entry.data.entryId && r.action === 'content.save',
+              ).subject,
+              { kind: 'entry', name: '稽核測試內容', model: 'Audit fixture' },
+            );
+            assert.equal(rows.find((r: any) => r.id === missing.id).subject.kind, 'missing');
+            assert.equal(rows.find((r: any) => r.id === missing.id).subject.name, null);
             for (const id of ['system:test', 'system:legacy']) {
               const row = rows.find((r: any) => r.actorId === id);
               assert.equal(row.actor.name, '系統作業');
@@ -220,11 +250,82 @@ test(
             }
           } finally {
             await db.audit.deleteMany({
-              where: { OR: [{ subjectId: 'audit-fixture' }, { subjectId: { in: modelIds } }] },
+              where: {
+                OR: [
+                  { subjectId: 'audit-fixture' },
+                  { subjectId: { in: modelIds } },
+                  { subjectId: { in: entryIds } },
+                ],
+              },
             });
+            const translations = await db.translation.findMany({
+              where: { entryId: { in: entryIds } },
+              select: { id: true },
+            });
+            await db.revision.deleteMany({
+              where: { translationId: { in: translations.map((t) => t.id) } },
+            });
+            await db.translation.deleteMany({ where: { entryId: { in: entryIds } } });
+            await db.entry.deleteMany({ where: { id: { in: entryIds } } });
             await db.modelVersion.deleteMany({ where: { modelId: { in: modelIds } } });
             await db.contentModel.deleteMany({ where: { id: { in: modelIds } } });
             await db.user.deleteMany({ where: { id: { in: [member.id, twin.id] } } });
+          }
+        },
+      );
+      await t.test(
+        'field help text is saved with the model and kept out of public schemas',
+        async () => {
+          const definition = {
+            key: 'help_fixture',
+            name: 'Help fixture',
+            fields: [
+              { key: 'title', label: '標題', type: 'text', help: '  建議 30 字以內  ' },
+              { key: 'note', label: '備註', type: 'text', help: '' },
+            ],
+          };
+          const tooLong = await request('admin/models', 'POST', {
+            definition: {
+              ...definition,
+              fields: [{ key: 'title', label: '標題', type: 'text', help: 'x'.repeat(201) }],
+            },
+            expectedVersion: 0,
+          });
+          assert.equal(tooLong.status, 400);
+          const created = await request('admin/models', 'POST', { definition, expectedVersion: 0 });
+          assert.equal(created.status, 201);
+          try {
+            const saved = (await request('admin/models')).data.data.find(
+              (m: any) => m.key === 'help_fixture',
+            );
+            assert.equal(saved.fields[0].help, '建議 30 字以內');
+            assert.ok(!saved.fields[1].help);
+            const updated = await request('admin/models/' + saved.id, 'PUT', {
+              definition: {
+                ...definition,
+                fields: [{ ...definition.fields[0], help: '新的說明' }, definition.fields[1]],
+              },
+              expectedVersion: saved.version,
+            });
+            assert.equal(updated.status, 200);
+            const reread = (await request('admin/models')).data.data.find(
+              (m: any) => m.key === 'help_fixture',
+            );
+            assert.equal(reread.fields[0].help, '新的說明');
+            const schema = await request('schemas/help_fixture', 'GET', undefined, false);
+            assert.equal(schema.status, 200);
+            assert.equal('help' in schema.data.data.fields[0], false);
+            const schemas = await request('schemas', 'GET', undefined, false);
+            assert.ok(
+              schemas.data.data
+                .find((m: any) => m.key === 'help_fixture')
+                .fields.every((f: any) => !('help' in f)),
+            );
+          } finally {
+            const id = created.data.data.id;
+            await db.audit.deleteMany({ where: { subjectId: id } });
+            await db.modelVersion.deleteMany({ where: { modelId: id } });
+            await db.contentModel.deleteMany({ where: { id } });
           }
         },
       );
@@ -1197,6 +1298,29 @@ test(
           assert.equal((await request('admin/inquiries?page=1&pageSize=1')).data.meta.total, 1);
           const dashboard = await request('admin/dashboard');
           assert.ok(dashboard.data.data.total >= 1);
+          assert.ok(dashboard.data.data.recent.length >= 1);
+          assert.ok(dashboard.data.data.recent.length <= 5);
+          assert.ok(
+            dashboard.data.data.recent.every(
+              (e: any) => !['site', 'navigation'].includes(e.model.key) && !e.archived,
+            ),
+          );
+          assert.ok(
+            dashboard.data.data.recent.every(
+              (e: any) => typeof e.translations[0].status === 'string',
+            ),
+          );
+          assert.ok(Array.isArray(dashboard.data.data.pending));
+          assert.ok(dashboard.data.data.pending.length <= Math.min(5, dashboard.data.data.drafts));
+          assert.ok(
+            dashboard.data.data.pending.every((e: any) =>
+              e.translations.some((t: any) => t.status === 'draft' || t.status === 'changed'),
+            ),
+          );
+          assert.equal(
+            dashboard.data.data.unreadInquiries,
+            await db.inquiry.count({ where: { status: 'NEW' } }),
+          );
         },
       );
       await t.test(

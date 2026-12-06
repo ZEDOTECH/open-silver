@@ -26,6 +26,10 @@ import {
   ADMIN_SCREENS,
   adminRouteAllowed,
   adminRouteModel,
+  entryDisplayName,
+  entryPath,
+  siteUrl,
+  UNROUTABLE_MODELS,
   type AdminRoute,
   type AdminScreen,
   type ContentModel,
@@ -44,13 +48,36 @@ import { Pagination } from './pagination';
 import { AssetPicker } from './asset-picker';
 import { PageEditor } from './editor';
 import { loadSiteDefaultTheme, storedTheme } from './canvas';
-import { openPreview, StatusPill, translationStatus, ViewOnSite, liveUrl } from './status';
+import { openPreview, StatusPill, translationStatus, ViewOnSite, liveUrl, WEB_URL } from './status';
 import './style.css';
 import { RichInput } from './rich-input';
 import { RouterProvider, routeHref, useRouter } from './router';
 import { AdminBrand } from './brand';
 import { Models } from './models-editor';
 type User = { id: string; name: string; role: string; email: string };
+/** Role names shown to people (the API codes are never shown). */
+const ROLE_LABELS: Record<string, string> = {
+  BUILDER: '建置人員',
+  ADMIN: '企業管理者',
+  EDITOR: '企業編輯者',
+};
+/** What each role may do; mirrors adminRouteAllowed and the API's role checks. */
+const ROLE_DESCRIPTIONS: Record<string, string> = {
+  EDITOR:
+    '編輯頁面、各類內容、導覽選單與媒體資料庫；不能修改網站設定（含頁首與頁尾）、管理成員或查看聯絡詢問。',
+  ADMIN: '企業編輯者的所有權限，加上網站設定（含頁首與頁尾）、聯絡詢問，以及新增與管理企業編輯者。',
+  BUILDER: '企業管理者的所有權限，加上內容模型、操作紀錄，並可管理所有角色的成員。',
+};
+const LOCALE_LABELS: Record<Locale, string> = { 'zh-TW': '繁體中文', en: 'English' };
+/** Models the site itself uses; they have their own screens instead of a content list. */
+const SYSTEM_MODELS = ['pages', 'site', 'navigation'];
+/** Readable name of an entry, using its model's fields (see entryDisplayName). */
+const nameOf = (entry: any, models: ContentModel[], locale: Locale = 'zh-TW') =>
+  entryDisplayName(
+    entry,
+    entry?.model?.fields ? entry.model : models.find((m) => m.key === entry?.model?.key),
+    locale,
+  );
 function App() {
   const [user, setUser] = useState<User | null>(null),
     [ready, setReady] = useState(false),
@@ -251,13 +278,7 @@ function App() {
           <div className="avatar">{user.name.slice(0, 1)}</div>
           <div>
             <strong>{user.name}</strong>
-            <small>
-              {
-                ({ BUILDER: '建置人員', ADMIN: '企業管理者', EDITOR: '企業編輯者' } as any)[
-                  user.role
-                ]
-              }
-            </small>
+            <small>{ROLE_LABELS[user.role] ?? user.role}</small>
           </div>
           <button
             className="icon-button"
@@ -292,9 +313,17 @@ function App() {
             {screen === 'layout' ||
             screen === 'navigation' ||
             screen === 'structure' ||
-            modelKey === 'pages'
+            modelKey === 'pages' ||
+            modelKey === 'navigation'
               ? '前台頁面'
-              : '工作空間'}{' '}
+              : modelKey === 'site' ||
+                  (
+                    ['inquiries', 'users', 'account', 'models', 'audit'] as (string | null)[]
+                  ).includes(screen)
+                ? '網站與團隊'
+                : modelKey
+                  ? '內容管理'
+                  : '工作空間'}{' '}
             <ChevronRight size={13} />{' '}
             <strong>{model?.name ?? (screen ? titles[screen] : '找不到頁面')}</strong>
           </div>
@@ -327,7 +356,7 @@ function App() {
             </div>
           )}
           {screen === 'dashboard' ? (
-            <Dashboard models={models} user={user} select={select} report={report} />
+            <Dashboard models={models} user={user} report={report} />
           ) : screen === 'structure' ? (
             <WebsiteStructure select={select} report={report} />
           ) : screen === 'layout' ? (
@@ -495,82 +524,178 @@ function Heading({ eyebrow, title, description, children }: any) {
     </div>
   );
 }
-function Dashboard({ models, user, select, report }: any) {
-  const [entries, setEntries] = useState<any[]>([]),
-    [media, setMedia] = useState(0),
-    [stats, setStats] = useState({ total: 0, published: 0, drafts: 0 });
+function Dashboard({
+  models,
+  user,
+  report,
+}: {
+  models: ContentModel[];
+  user: User;
+  report: (e: unknown) => void;
+}) {
+  const { link } = useRouter();
+  const [data, setData] = useState<{
+    total: number;
+    published: number;
+    drafts: number;
+    media: number;
+    recent: any[];
+    pending: any[];
+    unreadInquiries: number | null;
+  } | null>(null);
   useEffect(() => {
     api('admin/dashboard')
-      .then((r) => {
-        setEntries(r.data.recent);
-        setMedia(r.data.media);
-        setStats(r.data);
-      })
+      .then((r) => setData(r.data))
       .catch(report);
   }, [models]);
-  const active = entries.filter((e) => !e.archived),
-    published = active.filter((e) => e.translations.some((t: any) => t.published)),
-    drafts = active.filter((e) =>
-      e.translations.some(
-        (t: any) => !t.published || JSON.stringify(t.draft) !== JSON.stringify(t.published),
-      ),
-    );
+  const allowed = (route: AdminRoute) => adminRouteAllowed(route, user.role);
+  // Suggest an everyday content type: skip lookup lists other models link to (e.g. categories).
+  const collections = models.filter((m) => !SYSTEM_MODELS.includes(m.key) && !m.singleton);
+  const linkTargets = new Set(
+    models.flatMap((m) => m.fields.filter((f) => f.type === 'relation').map((f) => f.target)),
+  );
+  const firstCollection =
+    collections.find((m) => !linkTargets.has(m.key) && m.fields.some((f) => f.key === 'title')) ??
+    collections.find((m) => !linkTargets.has(m.key)) ??
+    collections[0];
+  const quick: [AdminRoute, string, string, typeof FileText][] = [
+    [
+      { name: 'screen', screen: 'structure' },
+      '修改頁面內容',
+      '選一個頁面，修改文字、圖片與版面區塊。',
+      FileText,
+    ],
+    // EDITOR may only view the shared header and footer (saving needs the site settings role).
+    ...(user.role === 'EDITOR'
+      ? []
+      : ([
+          [
+            { name: 'screen', screen: 'layout' },
+            '修改頁首與頁尾',
+            '網站標誌、名稱與頁尾文字，所有頁面共用。',
+            LayoutTemplate,
+          ],
+        ] as [AdminRoute, string, string, typeof FileText][])),
+    ...(firstCollection
+      ? ([
+          [
+            { name: 'entry', model: firstCollection.key, id: null, locale: 'zh-TW' },
+            `新增一則${firstCollection.name}`,
+            `建立新的${firstCollection.name}，儲存草稿後再決定何時發布。`,
+            Plus,
+          ],
+        ] as [AdminRoute, string, string, typeof FileText][])
+      : []),
+    [
+      { name: 'screen', screen: 'media' },
+      '上傳圖片',
+      '把圖片或檔案放進媒體資料庫，之後在內容中選用。',
+      Image,
+    ],
+    [
+      { name: 'screen', screen: 'navigation' },
+      '調整選單',
+      '修改網站頂端選單的項目、順序與連結。',
+      Menu,
+    ],
+  ];
+  /** Where a listed entry is edited (menu items live on the navigation screen). */
+  const editRoute = (e: any): AdminRoute =>
+    e.model.key === 'navigation'
+      ? { name: 'screen', screen: 'navigation' }
+      : { name: 'entry', model: e.model.key, id: e.id, locale: 'zh-TW' };
+  const pendingLocales = (e: any) =>
+    e.translations
+      .filter((t: any) => t.status === 'draft' || t.status === 'changed')
+      .map((t: any) => ({ locale: t.locale, status: t.status }));
   return (
     <>
       <Heading
         eyebrow="WORKSPACE OVERVIEW"
         title={`${user.name}，歡迎回來。`}
-        description="從這裡掌握網站內容，讓每個好想法準備上線。"
-      >
-        <button className="button" onClick={() => select('pages')}>
-          <Plus size={17} />
-          建立網站內容
-        </button>
-      </Heading>
-      <section className="welcome-banner">
-        <div>
-          <span className="pill light">你的內容，更多可能</span>
-          <h2>
-            專注內容。
-            <br />
-            讓設計自由發生。
-          </h2>
-          <p>
-            一個工作空間，連結品牌的每一種樣貌。
-            <br />
-            更新資料，即可為你的網站注入新想法。
-          </p>
-          <button onClick={() => select('pages')}>
-            開始管理頁面 <ArrowUpRight size={17} />
-          </button>
+        description="從下方快速開始常用工作，並查看還沒發布的修改。"
+      />
+      <section className="dashboard-section" aria-labelledby="dashboard-quick-title">
+        <h2 id="dashboard-quick-title" className="dashboard-section-title">
+          快速開始
+        </h2>
+        <div className="quick-start">
+          {quick
+            .filter(([route]) => allowed(route))
+            .map(([route, title, desc, Icon]) => (
+              <a key={title} className="quick-card" {...link(route)}>
+                <span className="quick-card-icon" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+                <span>
+                  <strong>{title}</strong>
+                  <small>{desc}</small>
+                </span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ))}
         </div>
-        <div className="banner-art" aria-hidden="true">
-          <div className="art-grid" />
-          <div className="art-panel back">
-            <span>BRAND / 02</span>
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="art-panel front">
-            <span>CONTENT / 01</span>
-            <div className="art-circle" />
-            <b />
-            <b />
-            <b />
-            <div className="art-bottom">
-              Built to evolve. <ArrowUpRight />
+      </section>
+      <section className="dashboard-section" aria-labelledby="dashboard-todo-title">
+        <h2 id="dashboard-todo-title" className="dashboard-section-title">
+          待處理
+        </h2>
+        <div className="todo-grid">
+          <div className="panel todo-card">
+            <div className="todo-head">
+              <strong>
+                有未發布修改的內容 <span className="count">{data?.drafts ?? '…'}</span>
+              </strong>
+              <small className="muted">已儲存草稿、但還沒發布到網站上的內容。</small>
             </div>
+            {data?.pending?.length ? (
+              <ul className="todo-list">
+                {data.pending.map((e) => {
+                  const route = editRoute(e);
+                  const name = nameOf(e, models);
+                  return (
+                    <li key={e.id}>
+                      {allowed(route) ? <a {...link(route)}>{name}</a> : <span>{name}</span>}
+                      <small className="muted">{e.model.name}</small>
+                      <span className="todo-statuses">
+                        {pendingLocales(e).map((t: any) => (
+                          <StatusPill key={t.locale} status={t.status} locale={t.locale} />
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              data && <p className="muted todo-empty">目前沒有未發布的修改。</p>
+            )}
+            {data?.pending && data.drafts > data.pending.length && (
+              <p className="muted todo-more">
+                只列出最近 {data.pending.length} 筆，其餘可在各內容列表查看狀態。
+              </p>
+            )}
           </div>
-          <span className="art-label">ONE SOURCE. ENDLESS EXPRESSIONS.</span>
+          {data?.unreadInquiries !== null && user.role !== 'EDITOR' && (
+            <div className="panel todo-card">
+              <div className="todo-head">
+                <strong>
+                  未讀聯絡詢問 <span className="count">{data?.unreadInquiries ?? '…'}</span>
+                </strong>
+                <small className="muted">網站聯絡表單送來、還沒有人查看的訊息。</small>
+              </div>
+              <a className="text-link" {...link({ name: 'screen', screen: 'inquiries' })}>
+                前往聯絡詢問 <ArrowUpRight size={15} />
+              </a>
+            </div>
+          )}
         </div>
       </section>
       <section className="stats">
         {[
-          [FileText, '內容總數', stats.total, '所有語言共用的內容項目'],
-          [Globe, '已發布內容', stats.published, '正在與世界分享'],
-          [Layers, '待整理草稿', stats.drafts, '讓好想法再更完整'],
-          [Image, '媒體素材', media, '品牌的每一個細節'],
+          [FileText, '內容總數', data?.total, '所有內容類型合計，含頁面與選單項目（不含封存）'],
+          [Globe, '已發布內容', data?.published, '至少有一個語言已顯示在網站上'],
+          [Layers, '未發布的修改', data?.drafts, '有草稿還沒發布的內容（含從未發布）'],
+          [Image, '媒體素材', data?.media, '媒體資料庫中的圖片與檔案（不含封存）'],
         ].map(([Icon, label, note, sub]: any) => (
           <div className="stat" key={label}>
             <div>
@@ -578,89 +703,67 @@ function Dashboard({ models, user, select, report }: any) {
               <Icon size={18} />
             </div>
             <strong>
-              {note}
+              {note ?? '…'}
               <small>項</small>
             </strong>
             <p>{sub}</p>
           </div>
         ))}
       </section>
-      <div className="dashboard-bottom">
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>最近建立的內容</h2>
-            <button className="text-link" onClick={() => select('pages')}>
-              管理內容 <ArrowUpRight size={15} />
-            </button>
-          </div>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>內容名稱</th>
-                  <th>類型</th>
-                  <th>狀態</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {[...active]
-                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                  .slice(0, 5)
-                  .map((e) => (
-                    <tr key={e.id} onClick={() => select(e.model.key)}>
-                      <td>
+      <section className="panel">
+        <div className="panel-heading">
+          <h2>最近更新的內容</h2>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>內容名稱</th>
+                <th>內容類型</th>
+                <th>語言與發布狀態</th>
+                <th>最後儲存</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.recent ?? []).map((e) => {
+                const updated = Math.max(
+                  ...e.translations.map((t: any) => new Date(t.updatedAt).getTime()),
+                );
+                return (
+                  <tr key={e.id}>
+                    <td>
+                      <a className="row-title" {...link(editRoute(e))}>
                         <span className="table-icon">
                           <FileText size={16} />
                         </span>
-                        {e.translations[0]?.draft.data.title ?? e.translations[0]?.slug ?? '未命名'}
-                      </td>
-                      <td>{e.model.name}</td>
-                      <td>
-                        <span
-                          className={
-                            'pill ' +
-                            (e.translations.some((t: any) => t.published) ? 'green' : 'amber')
-                          }
-                        >
-                          {e.translations.some((t: any) => t.published) ? '已發布' : '草稿'}
-                        </span>
-                      </td>
-                      <td>
-                        <ChevronRight size={15} />
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-            {!active.length && (
-              <Empty title="從第一筆內容開始" text="建立頁面或產品，讓品牌故事在這裡展開。" />
-            )}
-          </div>
-        </section>
-        <section className="panel quick-panel">
-          <div className="eyebrow">MAKE IT YOURS</div>
-          <h2>
-            下一步，
-            <br />
-            讓品牌更完整。
-          </h2>
-          <p className="muted">用清楚的內容，建立一致的品牌體驗。</p>
-          {[
-            ['media', '整理品牌素材', '圖片、文件與品牌資產'],
-            ['products', '更新產品資訊', '讓每個產品被好好看見'],
-            ['navigation', '調整網站導覽', '讓訪客更容易找到方向'],
-          ].map(([key, title, desc]) => (
-            <button className="quick-link" key={key} onClick={() => select(key)}>
-              <div>
-                <strong>{title}</strong>
-                <small>{desc}</small>
-              </div>
-              <ArrowUpRight size={17} />
-            </button>
-          ))}
-        </section>
-      </div>
+                        {nameOf(e, models)}
+                      </a>
+                    </td>
+                    <td>{e.model.name}</td>
+                    <td>
+                      <div className="locale-statuses">
+                        {e.translations.map((t: any) => (
+                          <StatusPill
+                            key={t.locale}
+                            status={translationStatus(e, t.locale)}
+                            locale={t.locale}
+                          />
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      {Number.isFinite(updated) ? new Date(updated).toLocaleString('zh-TW') : ''}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {data && !data.recent?.length && (
+            <Empty title="還沒有內容" text="用上方「快速開始」建立第一筆內容。" />
+          )}
+        </div>
+      </section>
     </>
   );
 }
@@ -865,7 +968,11 @@ function Contents({
       await load();
       const entry = (await api(`admin/content/${model.key}/${id}`)).data;
       open(entry);
-      notify(unpublish ? '此語言版本已下架' : '內容已發布');
+      notify(
+        unpublish
+          ? `${LOCALE_LABELS[locale]}版本已下架，內容與草稿仍保留`
+          : `${LOCALE_LABELS[locale]}版本已發布`,
+      );
       return entry;
     } finally {
       setBusy(false);
@@ -950,29 +1057,39 @@ function Contents({
         )}
         <div className="editing-layout">
           <fieldset className="panel form-panel" disabled={busy}>
-            <div className="tabs">
-              {(['zh-TW', 'en'] as Locale[]).map((l) => (
-                <button
-                  key={l}
-                  className={locale === l ? 'selected' : ''}
-                  onClick={() => {
-                    if (l !== locale && entryRoute)
-                      navigate({ ...entryRoute, locale: l, editor: false }, { replace: true });
-                  }}
-                >
-                  {l === 'zh-TW' ? '繁體中文' : 'English'}
-                </button>
-              ))}
+            <div className="tabs" role="tablist" aria-label="編輯語言">
+              {(['zh-TW', 'en'] as Locale[]).map((l) => {
+                const tabStatus = current.id ? translationStatus(current, l) : null;
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    role="tab"
+                    aria-selected={locale === l}
+                    className={locale === l ? 'selected' : ''}
+                    onClick={() => {
+                      if (l !== locale && entryRoute)
+                        navigate({ ...entryRoute, locale: l, editor: false }, { replace: true });
+                    }}
+                  >
+                    {LOCALE_LABELS[l]}
+                    <small className={'tab-status ' + (tabStatus ?? 'none')}>
+                      {TAB_STATUS[tabStatus ?? 'none']}
+                    </small>
+                  </button>
+                );
+              })}
             </div>
-            <label>
-              網址識別名稱
-              <input
-                required
-                value={form.slug}
-                onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                placeholder="例如：our-story"
-              />
-            </label>
+            <p className="form-note">
+              中文與英文分開儲存、分開發布：發布其中一個語言，不會同時發布另一個。切換語言前請先儲存。
+            </p>
+            <SlugField
+              model={model}
+              entryId={current.id}
+              locale={locale}
+              value={form.slug}
+              onChange={(slug) => setForm({ ...form, slug })}
+            />
             {model.fields
               .filter(
                 (f: FieldDefinition) =>
@@ -990,6 +1107,7 @@ function Contents({
                   value={form.data[f.key]}
                   media={media}
                   entries={relations[f.target ?? ''] ?? []}
+                  models={models}
                   onChange={(v: unknown) =>
                     setForm({ ...form, data: { ...form.data, [f.key]: v } })
                   }
@@ -1039,8 +1157,13 @@ function Contents({
                     ))}
                 </div>
               )}
-              <p className="muted">
-                修訂版本 {form.expectedRevision} · {locale}
+              <p
+                className="muted"
+                title={form.expectedRevision ? `修訂版本 ${form.expectedRevision}` : undefined}
+              >
+                {translation?.updatedAt
+                  ? `上次儲存：${new Date(translation.updatedAt).toLocaleString('zh-TW')}`
+                  : `${LOCALE_LABELS[locale]}版本尚未儲存`}
                 {dirty ? ' · 有未儲存的修改' : ''}
               </p>
               <button className="button full" disabled={busy} onClick={() => publish()}>
@@ -1049,6 +1172,7 @@ function Contents({
               <button
                 className="button secondary full"
                 disabled={busy}
+                title="只儲存修改，網站上的內容不會改變"
                 onClick={() => save().catch(report)}
               >
                 儲存草稿
@@ -1081,36 +1205,73 @@ function Contents({
                   <button
                     className="text-link danger"
                     disabled={busy}
+                    title="網站上不再顯示這個語言；內容與草稿會保留，可再次發布"
                     onClick={() => publish(true)}
                   >
                     下架此語言
                   </button>
                 </>
               )}
+              <ul className="action-help" aria-label="按鈕說明">
+                <li>
+                  <strong>儲存並發布</strong>：儲存後，{LOCALE_LABELS[locale]}
+                  版本立即顯示在網站上。
+                </li>
+                <li>
+                  <strong>儲存草稿</strong>：只儲存修改，網站上的內容不會改變。
+                </li>
+                {current.id && (
+                  <>
+                    <li>
+                      <strong>儲存並預覽</strong>：儲存草稿，並在新分頁預覽網站上的樣子（預覽連結 30
+                      分鐘內有效）。
+                    </li>
+                    <li>
+                      <strong>下架此語言</strong>：網站上不再顯示{LOCALE_LABELS[locale]}
+                      版本；內容與草稿都會保留，之後可再次發布。
+                    </li>
+                  </>
+                )}
+              </ul>
             </section>
-            <section className="panel form-panel">
-              <h3>搜尋引擎資訊</h3>
-              <label>
-                SEO 標題
-                <input
-                  maxLength={160}
-                  value={form.seo.title ?? ''}
-                  onChange={(e) =>
-                    setForm({ ...form, seo: { ...form.seo, title: e.target.value } })
-                  }
-                />
-              </label>
-              <label>
-                SEO 描述
-                <textarea
-                  maxLength={320}
-                  value={form.seo.description ?? ''}
-                  onChange={(e) =>
-                    setForm({ ...form, seo: { ...form.seo, description: e.target.value } })
-                  }
-                />
-              </label>
-            </section>
+            {model.key !== 'navigation' && (
+              <section className="panel form-panel">
+                <h3>搜尋引擎資訊</h3>
+                <p className="field-help">
+                  Google 等搜尋結果與分享連結時顯示的文字。可留空，系統會自動使用內容本身的文字。
+                </p>
+                <label>
+                  SEO 標題
+                  <input
+                    maxLength={160}
+                    aria-describedby="seo-title-help"
+                    value={form.seo.title ?? ''}
+                    onChange={(e) =>
+                      setForm({ ...form, seo: { ...form.seo, title: e.target.value } })
+                    }
+                  />
+                  <small id="seo-title-help" className="field-help">
+                    {seoHelp(model.key).title}
+                    <CharCount value={form.seo.title} recommended={60} />
+                  </small>
+                </label>
+                <label>
+                  SEO 描述
+                  <textarea
+                    maxLength={320}
+                    aria-describedby="seo-description-help"
+                    value={form.seo.description ?? ''}
+                    onChange={(e) =>
+                      setForm({ ...form, seo: { ...form.seo, description: e.target.value } })
+                    }
+                  />
+                  <small id="seo-description-help" className="field-help">
+                    {seoHelp(model.key).description}
+                    <CharCount value={form.seo.description} recommended={160} />
+                  </small>
+                </label>
+              </section>
+            )}
           </aside>
         </div>
         {editor && (
@@ -1199,7 +1360,9 @@ function Contents({
         description={
           model.key === 'pages'
             ? '此處管理一般頁面資料順序；所有前台選單的順序與連結請至「導覽選單」統一設定。'
-            : '讓內容井然有序，隨時準備與世界分享。'
+            : model.singleton
+              ? `${model.name}只有一份。修改後按「儲存並發布」才會套用到網站上。`
+              : `這裡列出所有${model.name}。點「新增內容」建立，草稿發布後才會出現在網站上。`
         }
       >
         <button
@@ -1261,7 +1424,7 @@ function Contents({
                         <button
                           type="button"
                           className="text-link"
-                          aria-label={`上移 ${e.translations[0]?.draft.data.title ?? '未命名'}`}
+                          aria-label={`上移 ${nameOf({ ...e, model }, models)}`}
                           title={search ? '請先清除搜尋再調整排序' : '上移'}
                           disabled={
                             busy ||
@@ -1276,7 +1439,7 @@ function Contents({
                         <button
                           type="button"
                           className="text-link"
-                          aria-label={`下移 ${e.translations[0]?.draft.data.title ?? '未命名'}`}
+                          aria-label={`下移 ${nameOf({ ...e, model }, models)}`}
                           title={search ? '請先清除搜尋再調整排序' : '下移'}
                           disabled={
                             busy ||
@@ -1300,7 +1463,7 @@ function Contents({
                       }
                     >
                       <FileText size={18} />
-                      {e.translations[0]?.draft.data.title ?? e.translations[0]?.slug ?? '未命名'}
+                      {nameOf({ ...e, model }, models)}
                     </button>
                   </td>
                   <td>
@@ -1337,6 +1500,7 @@ function Contents({
                     {e.archived ? (
                       <button
                         className="text-link"
+                        title="移回使用中的內容，成為草稿；需要再次發布才會顯示在網站上"
                         onClick={async () => {
                           try {
                             await api(`admin/entries/${e.id}/restore`, send('POST'));
@@ -1353,12 +1517,17 @@ function Contents({
                       !model.singleton && (
                         <button
                           className="text-link danger"
+                          title="從網站與列表移除；之後可在「檢視已封存」還原"
                           onClick={async () => {
-                            if (confirm('封存後將從公開網站移除，確定封存？'))
+                            if (
+                              confirm(
+                                '封存後，這筆內容會從網站與列表移除（所有語言）。之後可在「檢視已封存」還原。確定封存？',
+                              )
+                            )
                               try {
                                 await api(`admin/entries/${e.id}/archive`, send('POST'));
                                 await load();
-                                notify('內容已封存');
+                                notify('內容已封存，可在「檢視已封存」還原');
                               } catch (e) {
                                 report(e);
                               }
@@ -1374,9 +1543,12 @@ function Contents({
             </tbody>
           </table>
         </div>
-        {!shown.length && (
-          <Empty title="準備你的第一筆內容" text="點選「新增內容」，開始整理品牌資訊。" />
-        )}
+        {!shown.length &&
+          (showArchived ? (
+            <Empty title="沒有已封存的內容" text="封存的內容會出現在這裡，可隨時還原。" />
+          ) : (
+            <Empty title="還沒有內容" text="點選右上角「新增內容」建立第一筆。" />
+          ))}
       </section>
       <Pagination
         page={pageNumber}
@@ -1387,21 +1559,134 @@ function Contents({
     </>
   );
 }
-function DynamicField({ f, value, onChange, media, entries }: any) {
+/** Short status shown inside the language tabs of the entry form. */
+const TAB_STATUS: Record<string, string> = {
+  draft: '草稿',
+  published: '已發布',
+  changed: '有未發布修改',
+  archived: '已封存',
+  none: '未建立',
+};
+/** Characters the API accepts in a slug (pages add their own path rules on save). */
+const SLUG_PATTERN = /^[a-zA-Z0-9\u3400-\u9fff/_-]*$/;
+/** Readable form of a site URL (Chinese slugs are percent-encoded in the real link). */
+function readableUrl(url: string) {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+/** 網址識別名稱 input with what it is, the allowed characters and the resulting public address. */
+function SlugField({
+  model,
+  entryId,
+  locale,
+  value,
+  onChange,
+}: {
+  model: ContentModel;
+  entryId: string | null;
+  locale: Locale;
+  value: string;
+  onChange: (slug: string) => void;
+}) {
+  const internal = (UNROUTABLE_MODELS as readonly string[]).includes(model.key);
+  const isPage = model.key === 'pages';
+  const invalid = !SLUG_PATTERN.test(value) || /\s/.test(value);
+  let address: string | null = null;
+  if (isPage) {
+    const path = entryPath({ type: 'pages', id: entryId ?? '', slug: value.trim() });
+    if (path !== null) address = siteUrl(WEB_URL, storedTheme(), locale, path);
+  } else if (!internal && entryId) {
+    const path = entryPath({ type: model.key, id: entryId });
+    if (path !== null) address = siteUrl(WEB_URL, storedTheme(), locale, path);
+  }
+  return (
+    <label>
+      網址識別名稱
+      <input
+        required
+        value={value}
+        aria-invalid={invalid || undefined}
+        aria-describedby={internal ? 'slug-help' : 'slug-help slug-address'}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={isPage ? '例如：about 或 about/team' : '例如：spring-sale'}
+      />
+      <small id="slug-help" className={'field-help' + (invalid ? ' is-error' : '')}>
+        {internal
+          ? '系統用來辨識這筆資料的代號，不會出現在網站網址上，通常不需要修改。'
+          : isPage
+            ? '這個頁面在網址中的名稱，例如 about。可用英文、數字、中文、短橫線「-」與底線「_」，可用斜線「/」分層（例如 about/team）；不可有空格，首尾不可是斜線。填 home 代表首頁。'
+            : '這筆內容的代號，供系統與 API 辨識，例如 spring-sale。可用英文、數字、中文、短橫線「-」與底線「_」，不可有空格。網站上的網址使用系統編號，修改這個名稱不會改變網址。'}
+        {invalid && <strong>（目前含有不允許的字元或空格）</strong>}
+      </small>
+      {!internal && (
+        <small id="slug-address" className="slug-address">
+          網址預覽：
+          {address ? (
+            <code>{readableUrl(address)}</code>
+          ) : isPage ? (
+            '填入網址識別名稱後顯示'
+          ) : (
+            `儲存後產生（${readableUrl(siteUrl(WEB_URL, storedTheme(), locale, '/content/' + model.key))}/系統編號）`
+          )}
+        </small>
+      )}
+    </label>
+  );
+}
+/** What the SEO inputs do, and what the website uses when they are left empty (apps/web metadata). */
+function seoHelp(modelKey: string) {
+  if (modelKey === 'site')
+    return {
+      title: '網站設定的 SEO 標題目前不會用在網站上；各頁標題會自動加上企業名稱。',
+      description:
+        '全站預設的介紹文字，建議 160 字元內（中文約 80 字）。其他頁面或內容沒有自己的描述時，會使用這段文字；留空則使用品牌標語。',
+    };
+  const hasPage = modelKey === 'pages' || modelKey === 'services';
+  return {
+    title:
+      '搜尋結果與瀏覽器分頁上顯示的標題（後面會自動加上企業名稱），建議 60 字元內（中文約 30 字）。留空時使用這筆內容的標題。',
+    description:
+      '搜尋結果標題下方的簡短介紹，建議 160 字元內（中文約 80 字）。' +
+      (hasPage
+        ? '留空時使用頁面主視覺區塊的內文（首頁為聯絡表單區塊），沒有則使用「摘要」欄位，再沒有則使用網站設定的預設描述。'
+        : '留空時使用「摘要」欄位，沒有則使用網站設定的預設描述。'),
+  };
+}
+function CharCount({ value, recommended }: { value?: string; recommended: number }) {
+  const n = value?.length ?? 0;
+  return (
+    <span className={'char-count' + (n > recommended ? ' is-over' : '')}>
+      {' '}
+      目前 {n} 字元{n > recommended ? `，超過建議的 ${recommended} 字元` : ''}
+    </span>
+  );
+}
+function DynamicField({ f, value, onChange, media, entries, models }: any) {
   const id = 'field-' + f.key;
+  const helpId = f.help?.trim() ? id + '-help' : undefined;
+  const targetModel = (models as ContentModel[] | undefined)?.find((m) => m.key === f.target);
   let input;
   if (f.type === 'boolean')
     input = (
       <input
         id={id}
         type="checkbox"
+        aria-describedby={helpId}
         checked={!!value}
         onChange={(e) => onChange(e.target.checked)}
       />
     );
   else if (f.type === 'select')
     input = (
-      <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+      <select
+        id={id}
+        aria-describedby={helpId}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+      >
         <option value="">請選擇</option>
         {f.options?.map((o: string) => (
           <option key={o}>{o}</option>
@@ -1414,6 +1699,7 @@ function DynamicField({ f, value, onChange, media, entries }: any) {
     input = (
       <select
         id={id}
+        aria-describedby={helpId}
         multiple={f.multiple}
         value={value ?? (f.multiple ? [] : '')}
         onChange={(e) =>
@@ -1422,10 +1708,12 @@ function DynamicField({ f, value, onChange, media, entries }: any) {
           )
         }
       >
-        {!f.multiple && <option value="">選擇關聯內容</option>}
+        {!f.multiple && (
+          <option value="">{targetModel ? `選擇${targetModel.name}` : '選擇關聯內容'}</option>
+        )}
         {entries.map((e: any) => (
           <option key={e.id} value={e.id}>
-            {e.translations[0]?.draft.data.title ?? e.translations[0]?.slug ?? e.id}
+            {entryDisplayName(e, targetModel)}
           </option>
         ))}
       </select>
@@ -1435,6 +1723,7 @@ function DynamicField({ f, value, onChange, media, entries }: any) {
     input = (
       <input
         id={id}
+        aria-describedby={helpId}
         type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
         value={value ?? ''}
         min={f.min}
@@ -1450,13 +1739,29 @@ function DynamicField({ f, value, onChange, media, entries }: any) {
         }
       />
     );
+  // Rich text and media pickers have no single input to describe: the group carries the help.
+  const grouped = ['richtext', 'image', 'file'].includes(f.type);
   return (
-    <div className="field">
-      <label htmlFor={id}>
+    <div
+      className="field"
+      {...(grouped
+        ? { role: 'group', 'aria-labelledby': id + '-label', 'aria-describedby': helpId }
+        : {})}
+    >
+      <label htmlFor={id} id={id + '-label'}>
         {f.label}
         {f.required && <span className="required"> *</span>}
-        {f.public === false && <span className="locale-chip">僅限內部</span>}
+        {f.public === false && (
+          <span className="locale-chip" title="不會顯示在網站上">
+            僅限內部
+          </span>
+        )}
       </label>
+      {helpId && (
+        <small id={helpId} className="field-help">
+          {f.help.trim()}
+        </small>
+      )}
       {input}
     </div>
   );
@@ -1479,7 +1784,7 @@ function Team({ user, report, notify }: any) {
       <Heading
         eyebrow="PEOPLE & ACCESS"
         title="團隊與權限"
-        description="讓合適的人，在合適的位置一起工作。"
+        description="管理可以登入後台的成員。每位成員的角色決定他能使用哪些功能；停用的成員無法登入。"
       >
         <button
           className="button"
@@ -1578,18 +1883,29 @@ function Team({ user, report, notify }: any) {
               角色
               <select
                 value={form.role}
+                aria-describedby="role-help"
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
-                <option value="EDITOR">企業編輯者</option>
-                {user.role === 'BUILDER' && (
-                  <>
-                    <option value="ADMIN">企業管理者</option>
-                    <option value="BUILDER">建置人員</option>
-                  </>
+                {(user.role === 'BUILDER' ? ['EDITOR', 'ADMIN', 'BUILDER'] : ['EDITOR']).map(
+                  (role) => (
+                    <option key={role} value={role}>
+                      {ROLE_LABELS[role]}
+                    </option>
+                  ),
                 )}
               </select>
             </label>
           </div>
+          <ul id="role-help" className="role-help" aria-label="各角色可以做什麼">
+            {(user.role === 'BUILDER' ? ['EDITOR', 'ADMIN', 'BUILDER'] : ['EDITOR']).map((role) => (
+              <li key={role} className={form.role === role ? 'is-selected' : ''}>
+                <strong>{ROLE_LABELS[role]}</strong>：{ROLE_DESCRIPTIONS[role]}
+              </li>
+            ))}
+            {user.role !== 'BUILDER' && (
+              <li className="muted">企業管理者只能新增企業編輯者；其他角色請洽建置人員。</li>
+            )}
+          </ul>
           <button className="button">建立帳號</button>
           <button
             type="button"
@@ -1618,7 +1934,7 @@ function Team({ user, report, notify }: any) {
               <tr key={u.id}>
                 <td>{u.name}</td>
                 <td>{u.email}</td>
-                <td>{u.role}</td>
+                <td title={ROLE_DESCRIPTIONS[u.role]}>{ROLE_LABELS[u.role] ?? u.role}</td>
                 <td>
                   <span className={'pill ' + (u.active ? 'green' : 'amber')}>
                     {u.active ? '啟用' : '停用'}
@@ -1684,7 +2000,7 @@ function Inquiries({ report }: any) {
       <Heading
         eyebrow="CONVERSATIONS"
         title="聯絡詢問"
-        description="每一次對話，都是下一個可能的開始。"
+        description="網站上聯絡表單送出的訊息會出現在這裡。可將每則詢問標記為「未讀」、「處理中」或「已完成」，方便團隊追蹤。"
       />
       <section className="panel form-panel">
         <div className="form-grid">
@@ -1750,6 +2066,20 @@ function Inquiries({ report }: any) {
     </>
   );
 }
+/** People-facing names of the audit action codes written by the API (unknown codes show as is). */
+const AUDIT_ACTIONS: Record<string, string> = {
+  'content.save': '儲存草稿',
+  'content.publish': '發布',
+  'content.unpublish': '下架',
+  'content.archive': '封存',
+  'content.restore': '還原',
+  'model.create': '建立內容模型',
+  'model.update': '修改內容模型',
+  'pages.reorder': '調整頁面排序',
+  'navigation.reorder': '調整選單排序',
+};
+const auditAction = (code: string) =>
+  AUDIT_ACTIONS[code] ?? (code.endsWith('.reorder') ? '調整排序' : code);
 function Audit({ report }: any) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => {
@@ -1762,7 +2092,7 @@ function Audit({ report }: any) {
       <Heading
         eyebrow="ACTIVITY LOG"
         title="操作紀錄"
-        description="最近 100 筆模型與內容異動紀錄。"
+        description="最近 100 筆內容與內容模型的異動：誰在什麼時候儲存、發布、下架、封存或調整了哪個項目。"
       />
       <section className="panel table-wrap audit-table">
         <table>
@@ -1778,9 +2108,26 @@ function Audit({ report }: any) {
             {items.map((i) => (
               <tr key={i.id}>
                 <td data-label="時間">{new Date(i.createdAt).toLocaleString('zh-TW')}</td>
-                <td data-label="操作">{i.action}</td>
+                <td data-label="操作">
+                  <span title={i.action}>{auditAction(i.action)}</span>
+                </td>
                 <td data-label="項目">
-                  <code>{i.subjectId}</code>
+                  <div className="audit-subject">
+                    {i.subject && i.subject.kind !== 'missing' ? (
+                      <>
+                        <strong>{i.subject.name ?? '未命名'}</strong>
+                        <small className="muted">
+                          {i.subject.kind === 'model' ? '內容模型' : i.subject.model}
+                        </small>
+                      </>
+                    ) : (
+                      <span className="muted">已刪除的項目</span>
+                    )}
+                    <details>
+                      <summary>識別碼</summary>
+                      <code>{i.subjectId}</code>
+                    </details>
+                  </div>
                 </td>
                 <td data-label="操作人員">
                   <div className="audit-actor">

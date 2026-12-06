@@ -531,6 +531,18 @@ function FieldRow({
                 </small>
               </label>
             </div>
+            <label>
+              填寫說明（顯示在編輯表單上，可留空）
+              <input
+                value={f.help ?? ''}
+                maxLength={200}
+                placeholder="例如：建議尺寸 1600×900"
+                onChange={(e) => change({ help: e.target.value || undefined })}
+              />
+              <small className="models-help">
+                提醒編輯者怎麼填，例如建議字數、圖片尺寸或格式。最多 200 字。
+              </small>
+            </label>
           </Group>
           <Group title="型別">
             <label>
@@ -687,6 +699,7 @@ function FormPreview({ form, activeIndex, models }: any) {
                 {f.label || '未命名欄位'}
                 {f.required && <span className="required"> *</span>}
               </div>
+              {f.help?.trim() && <p className="models-preview-help">{f.help.trim()}</p>}
               <PreviewControl f={f} models={models} />
             </div>
           ))

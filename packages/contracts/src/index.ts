@@ -23,6 +23,8 @@ export interface FieldDefinition {
   target?: string;
   multiple?: boolean;
   filterable?: boolean;
+  /** Short guidance shown under the field on the editing form (editors only). */
+  help?: string;
 }
 export interface ContentModel {
   id: string;
@@ -207,5 +209,33 @@ type MissingBlockFields = {
 // Compile-time guard: BLOCK_FIELDS must list every stored field of every block type.
 export const BLOCK_FIELDS_COMPLETE: [MissingBlockFields] extends [never] ? true : never = true;
 export type BlockFieldsOf<K extends BlockType> = (typeof BLOCK_FIELDS)[K][number];
+/**
+ * Best human-readable name of an entry for admin lists and menus: its `title`, else `name`, else
+ * the first text field of its model with a value, else its slug. Prefers the given locale's draft.
+ */
+export function entryDisplayName(
+  entry: { translations?: { locale: string; slug?: string; draft?: any }[] } | null | undefined,
+  model?: Pick<ContentModel, 'fields'> | null,
+  locale: Locale = 'zh-TW',
+): string {
+  const translations = entry?.translations ?? [];
+  const ordered = [
+    ...translations.filter((t) => t.locale === locale),
+    ...translations.filter((t) => t.locale !== locale),
+  ];
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+  for (const t of ordered) {
+    const data = (t.draft?.data ?? {}) as Record<string, unknown>;
+    const found =
+      text(data.title) ||
+      text(data.name) ||
+      (model?.fields ?? [])
+        .filter((f) => f.type === 'text' && !f.disabled)
+        .map((f) => text(data[f.key]))
+        .find(Boolean);
+    if (found) return found;
+  }
+  return ordered.find((t) => t.slug)?.slug ?? '未命名';
+}
 export * from './routes';
 export * from './admin-routes';

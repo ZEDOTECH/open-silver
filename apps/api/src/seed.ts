@@ -49,9 +49,17 @@ export async function seed(db: Database) {
       name: '最新消息',
       fields: [
         text('title', '標題', true),
-        text('summary', '摘要'),
+        {
+          ...text('summary', '摘要'),
+          help: '顯示在消息列表與搜尋結果，建議 80 字以內。',
+        },
         { key: 'body', label: '內文', type: 'richtext' },
-        { key: 'image', label: '封面圖片', type: 'image' },
+        {
+          key: 'image',
+          label: '封面圖片',
+          type: 'image',
+          help: '顯示在列表與內文頂端，建議橫式 1600×900 像素。',
+        },
         { key: 'category', label: '分類', type: 'relation', target: 'news_categories' },
       ],
     },
@@ -60,12 +68,23 @@ export async function seed(db: Database) {
       name: '產品展示',
       fields: [
         text('title', '產品名稱', true),
-        text('summary', '產品摘要'),
+        { ...text('summary', '產品摘要'), help: '顯示在產品列表，建議 60 字以內。' },
         { key: 'body', label: '產品介紹', type: 'richtext' },
-        { key: 'image', label: '產品圖片', type: 'image' },
+        {
+          key: 'image',
+          label: '產品圖片',
+          type: 'image',
+          help: '建議使用正方形或 4:3、寬度至少 1200 像素的圖片。',
+        },
         { key: 'category', label: '分類', type: 'relation', target: 'product_categories' },
         text('specification', '規格'),
-        { key: 'internal_note', label: '內部備註', type: 'text', public: false },
+        {
+          key: 'internal_note',
+          label: '內部備註',
+          type: 'text',
+          public: false,
+          help: '只在後台顯示，不會出現在網站上。',
+        },
       ],
     },
     {
@@ -73,7 +92,7 @@ export async function seed(db: Database) {
       name: '服務項目',
       fields: [
         text('title', '服務名稱', true),
-        text('summary', '服務摘要'),
+        { ...text('summary', '服務摘要'), help: '顯示在服務列表，建議 60 字以內。' },
         { key: 'body', label: '服務說明', type: 'richtext' },
       ],
     },

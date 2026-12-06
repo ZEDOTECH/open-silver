@@ -17,7 +17,17 @@ const tones: Record<PublishStatus, string> = {
   changed: 'blue',
   archived: 'grey',
 };
+/** Short language chip text (「中文」/「EN」); never the raw locale code. */
 export const localeName = (locale: string) => (locale === 'en' ? 'EN' : '中文');
+/** Full language name for tabs and sentences. */
+export const localeLongName = (locale: string) => (locale === 'en' ? 'English' : '繁體中文');
+
+const STATUS_HINTS: Record<PublishStatus, string> = {
+  draft: '草稿（未發布）：尚未顯示在網站上，只有後台看得到。',
+  published: '已發布：網站正在顯示這個版本。',
+  changed: '已發布・有未發布修改：網站顯示的是上次發布的版本，最新修改尚未發布。',
+  archived: '已封存：已從網站與列表移除，可從「檢視已封存」還原。',
+};
 
 /** Status of one translation as reported by the admin API (status is added server-side). */
 export function translationStatus(entry: any, locale: string): PublishStatus | null {
@@ -30,7 +40,10 @@ export function translationStatus(entry: any, locale: string): PublishStatus | n
 /** One publication-state chip; with `locale` it is prefixed by the language. */
 export function StatusPill({ status, locale }: { status: PublishStatus | null; locale?: string }) {
   return (
-    <span className={'pill status-pill ' + (status ? tones[status] : '')}>
+    <span
+      className={'pill status-pill ' + (status ? tones[status] : '')}
+      title={status ? STATUS_HINTS[status] : '這個語言還沒有內容。'}
+    >
       {locale && <b>{localeName(locale)}</b>}
       {status ? PUBLISH_STATUS_LABELS[status] : '尚未建立'}
     </span>
