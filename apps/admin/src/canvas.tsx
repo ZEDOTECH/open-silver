@@ -31,6 +31,21 @@ export const CanvasProvider = CanvasContext.Provider;
 export const useCanvas = () => useContext(CanvasContext);
 
 const THEME_KEY = 'silver.editor.theme';
+/** The site's default design (site settings "default_theme"), used until the user picks one. */
+let siteDefaultTheme: SiteTheme = 'studio';
+/**
+ * Load the published default design of the Traditional Chinese site settings (the same value the
+ * public "/" route uses). Resolves even when the site settings are unavailable.
+ */
+export async function loadSiteDefaultTheme() {
+  try {
+    const value = (await api('site?locale=zh-TW'))?.data?.data?.default_theme;
+    if (themes.some((t) => t.id === value)) siteDefaultTheme = value;
+  } catch {
+    // Keep the built-in default.
+  }
+}
+/** The editor's preview design: the user's last choice, else the site's default design. */
 export function storedTheme(): SiteTheme {
   try {
     const value = localStorage.getItem(THEME_KEY);
@@ -38,7 +53,7 @@ export function storedTheme(): SiteTheme {
   } catch {
     // Storage may be unavailable (private mode); fall back to the default design.
   }
-  return 'studio';
+  return siteDefaultTheme;
 }
 export function rememberTheme(theme: SiteTheme) {
   try {
@@ -71,14 +86,15 @@ export function useSiteFrame(locale: string) {
 }
 
 /** Block environment inside the editor: admin media URLs, site routing, an inert contact form. */
+const adminMediaUrl = (id: string) => `${API}/api/v1/admin/media/${encodeURIComponent(id)}/file`;
 export function useBlockEnv(): BlockEnv {
   const { theme, locale } = useCanvas();
   return {
     theme,
     locale,
-    mediaUrl: (id) => `${API}/api/v1/admin/media/${encodeURIComponent(id)}/file`,
+    mediaUrl: adminMediaUrl,
     href: (value) => siteHref(value, theme, locale),
-    contactForm: <ContactFormView english={locale === 'en'} disabled />,
+    contactForm: (labels) => <ContactFormView english={locale === 'en'} labels={labels} disabled />,
   };
 }
 
@@ -140,10 +156,11 @@ export function CanvasFrame({
       <SiteHeader
         site={site}
         homeHref={home}
+        mediaUrl={adminMediaUrl}
         nav={<SiteNav links={nav} theme={theme} locale={locale} />}
       />
       <main className={pageClassName({ brand, font })}>{children}</main>
-      <SiteFooter site={site} homeHref={home} />
+      <SiteFooter site={site} homeHref={home} mediaUrl={adminMediaUrl} />
     </div>
   );
 }

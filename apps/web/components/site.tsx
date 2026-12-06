@@ -9,6 +9,7 @@ import {
   SiteHeader,
   type BlockEnv,
   type CardFields,
+  type SiteSettings,
 } from '@silver/blocks';
 import { adminBase, get, href, publicBase } from '../lib/api';
 import { Contact } from './contact';
@@ -41,8 +42,9 @@ export async function Shell({
   edit?: AdminRoute;
 } & Context) {
   const [site, nav] = await Promise.all([get(`site?locale=${locale}`), loadNavigation(locale)]);
-  const data = site.data?.data ?? {};
+  const data: SiteSettings = site.data?.data ?? {};
   const root = `/${theme}/${locale}`;
+  const mediaUrl = (id: string) => imageUrl(id, preview);
   return (
     <div className={`site ${theme}`} lang={locale === 'en' ? 'en' : 'zh-Hant'}>
       {preview && <div className="preview-notice">草稿預覽 · 不會公開 · 連結 30 分鐘內有效</div>}
@@ -52,6 +54,7 @@ export async function Shell({
       <SiteHeader
         site={data}
         homeHref={root}
+        mediaUrl={mediaUrl}
         nav={
           <SiteNavigation
             initialLinks={nav.navigation}
@@ -65,22 +68,16 @@ export async function Shell({
         }
       />
       {children}
-      <SiteFooter site={data} homeHref={root} />
-      <nav className="demo-switch" aria-label="示範外觀">
-        <span>DEMO / SAME CONTENT, DIFFERENT DESIGN</span>
-        {themes.map((item) => (
-          <a
-            key={item.id}
-            className={theme === item.id ? 'current' : ''}
-            aria-current={theme === item.id ? 'page' : undefined}
-            // While previewing, other designs keep showing the same draft.
-            href={`/${item.id}/${locale}${path}${preview ? '?preview=' + encodeURIComponent(preview) : ''}`}
-          >
-            <i className="theme-swatch" style={{ background: item.color }} aria-hidden="true" />
-            {item.label}
-          </a>
-        ))}
-      </nav>
+      <SiteFooter site={data} homeHref={root} mediaUrl={mediaUrl} />
+      {data.show_theme_switcher !== false && (
+        <ThemeSwitcherBar
+          theme={theme}
+          locale={locale}
+          path={path}
+          preview={preview}
+          label={data.theme_switcher_label || 'DEMO / SAME CONTENT, DIFFERENT DESIGN'}
+        />
+      )}
       {edit && (
         <EditThisPage
           adminUrl={adminBase()}
@@ -92,6 +89,46 @@ export async function Shell({
     </div>
   );
 }
+/** The public design switcher bar (hidden by the site setting "show_theme_switcher"). */
+function ThemeSwitcherBar({
+  theme,
+  locale,
+  path,
+  preview,
+  label,
+}: {
+  theme: string;
+  locale: string;
+  path: string;
+  preview?: string;
+  label: string;
+}) {
+  return (
+    <nav className="demo-switch" aria-label="示範外觀">
+      <span>{label}</span>
+      {themes.map((item) => (
+        <a
+          key={item.id}
+          className={theme === item.id ? 'current' : ''}
+          aria-current={theme === item.id ? 'page' : undefined}
+          // While previewing, other designs keep showing the same draft.
+          href={`/${item.id}/${locale}${path}${preview ? '?preview=' + encodeURIComponent(preview) : ''}`}
+        >
+          <i className="theme-swatch" style={{ background: item.color }} aria-hidden="true" />
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+/**
+ * Uppercase display name of a content model for eyebrows: the Chinese name on Chinese pages; on
+ * English pages the English name, else the API key in words (a Chinese name would look out of place).
+ */
+export function modelLabel(model: { key: string; name: string; nameEn?: string }, locale: string) {
+  const name = locale === 'en' ? model.nameEn || model.key.replace(/_/g, ' ') : model.name;
+  return name.toUpperCase();
+}
 const imageUrl = (id: string, preview?: string) =>
   `${publicBase()}/api/v1/media/${encodeURIComponent(id)}${preview ? '?preview=' + encodeURIComponent(preview) : ''}`;
 /** Environment for the shared @silver/blocks renderers on the public site. */
@@ -101,7 +138,9 @@ function blockEnv(ctx: Context): BlockEnv {
     locale: ctx.locale,
     mediaUrl: (id) => imageUrl(id, ctx.preview),
     href: (value) => href(value, ctx.theme, ctx.locale),
-    contactForm: <Contact api={publicBase()} english={ctx.locale === 'en'} />,
+    contactForm: (labels) => (
+      <Contact api={publicBase()} english={ctx.locale === 'en'} labels={labels} />
+    ),
   };
 }
 export function Pages({ page, ...ctx }: { page: PageDocument } & Context) {
@@ -158,7 +197,7 @@ export async function Detail({ entry, ...ctx }: { entry: ContentDocument } & Con
       <a className="subtle-link" href={`/${ctx.theme}/${ctx.locale}/content/${entry.type}`}>
         ← {ctx.locale === 'en' ? 'Back to collection' : '返回列表'}
       </a>
-      <div className="eyebrow">{entry.type.toUpperCase()}</div>
+      <div className="eyebrow">{modelLabel(schema.data, ctx.locale)}</div>
       <h1>{String(entry.data.title ?? entry.slug)}</h1>
       {!!entry.data.summary && <p className="lead">{String(entry.data.summary)}</p>}
       {!!entry.data.image && (

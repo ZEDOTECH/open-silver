@@ -74,6 +74,9 @@ export function safeUrl(value: string) {
 const text = z.string().max(10000);
 const url = z.string().max(2048).refine(safeUrl, '不安全的連結');
 const mediaId = z.union([z.string().uuid(), z.literal('')]);
+/** Optional short block texts (captions, labels); empty falls back to the built-in default. */
+const label = z.string().max(200).optional();
+const message = z.string().max(500).optional();
 const base = {
   id: z.string().min(1).max(120),
   spacing: z.enum(['compact', 'normal', 'generous']).optional(),
@@ -81,7 +84,21 @@ const base = {
 };
 export const blockProps = {
   Hero: z
-    .object({ ...base, eyebrow: text, title: text, body: text, button: text, href: url })
+    .object({
+      ...base,
+      eyebrow: text,
+      title: text,
+      body: text,
+      button: text,
+      href: url,
+      art: z.enum(['sculpture', 'image', 'none']).optional(),
+      image: mediaId.optional(),
+      alt: label,
+      note: label,
+      scrollHint: label,
+      artCaption: label,
+      artIndex: label,
+    })
     .strict(),
   ImageText: z.object({ ...base, title: text, body: text, image: mediaId, alt: text }).strict(),
   Image: z.object({ ...base, image: mediaId, alt: text }).strict(),
@@ -111,9 +128,25 @@ export const blockProps = {
       summaryField: z.string().max(48),
       linkField: z.string().max(48),
       limit: z.number().int().min(1).max(24),
+      showViewAll: z.boolean().optional(),
+      eyebrow: label,
+      viewAllLabel: label,
+      emptyText: message,
     })
     .strict(),
-  ContactForm: z.object({ ...base, title: text, body: text }).strict(),
+  ContactForm: z
+    .object({
+      ...base,
+      title: text,
+      body: text,
+      eyebrow: label,
+      nameLabel: label,
+      emailLabel: label,
+      messageLabel: label,
+      submitLabel: label,
+      successMessage: message,
+    })
+    .strict(),
   Columns: z
     .object({
       ...base,
@@ -312,7 +345,8 @@ export function mediaReferences(
     .filter((x): x is string => typeof x === 'string' && !!x);
   function walk(blocks: any[]) {
     for (const b of blocks) {
-      if ((b.type === 'ImageText' || b.type === 'Image') && b.props.image) ids.push(b.props.image);
+      if ((b.type === 'ImageText' || b.type === 'Image' || b.type === 'Hero') && b.props.image)
+        ids.push(b.props.image);
       if (b.type === 'Gallery') for (const i of b.props.images) if (i.image) ids.push(i.image);
       if (b.type === 'Columns') {
         walk(b.props.left);

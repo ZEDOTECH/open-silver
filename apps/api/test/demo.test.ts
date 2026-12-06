@@ -43,6 +43,18 @@ test(
     try {
       await seed(db);
       const service = new ContentService(db);
+      const siteFields = (
+        (await db.contentModel.findUniqueOrThrow({ where: { key: 'site' } })).fields as any[]
+      ).map((f) => f.key);
+      for (const key of [
+        'logo',
+        'footer_note',
+        'copyright',
+        'default_theme',
+        'show_theme_switcher',
+        'theme_switcher_label',
+      ])
+        assert.ok(siteFields.includes(key), key);
       const actor = await db.user.findUniqueOrThrow({ where: { email: process.env.SEED_EMAIL } });
       for (const locale of ['zh-TW', 'en']) {
         for (const [type, total] of [
@@ -68,6 +80,9 @@ test(
         );
         const site = (await service.published('site', { locale })).data[0];
         assert.equal(site.data.email, 'hello@example.com');
+        // New installs get the site settings fields and their initial values from the seed.
+        assert.equal(site.data.default_theme, 'studio');
+        assert.equal(site.data.show_theme_switcher, true);
       }
       assert.equal((await readdir(uploads)).length, 5);
       const media = await db.media.findMany();

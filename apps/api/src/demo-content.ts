@@ -300,12 +300,16 @@ export function demoItems(
         tagline: '讓好的想法，成為日常。',
         email: 'hello@example.com',
         address: '台北市・Taipei',
+        default_theme: 'studio',
+        show_theme_switcher: true,
       },
       en: {
         title: 'ZEDOTECH Design',
         tagline: 'Good ideas, made everyday.',
         email: 'hello@example.com',
         address: 'Taipei, Taiwan',
+        default_theme: 'studio',
+        show_theme_switcher: true,
       },
     },
     {

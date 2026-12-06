@@ -4,6 +4,7 @@ import { ContentService } from './content.service';
 import { passwordHash } from './security';
 import { modelSchema } from './domain';
 import { populateDemo } from './demo-seed';
+import { SITE_SETTINGS_FIELDS } from './site-settings';
 export async function seed(db: Database) {
   const email = process.env.SEED_EMAIL,
     password = process.env.SEED_PASSWORD;
@@ -32,6 +33,7 @@ export async function seed(db: Database) {
         text('tagline', '品牌標語'),
         text('email', '聯絡信箱'),
         text('address', '公司地址'),
+        ...SITE_SETTINGS_FIELDS,
       ],
     },
     {

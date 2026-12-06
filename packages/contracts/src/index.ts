@@ -85,12 +85,14 @@ export const COLUMN_RATIOS = ['equal', 'wide-left', 'wide-right'] as const;
 export const PAGE_BRANDS = ['forest', 'navy', 'clay'] as const;
 export const PAGE_FONTS = ['sans', 'serif'] as const;
 export const SITE_THEMES = ['studio', 'editorial', 'graphite', 'signal'] as const;
+export const HERO_ART = ['sculpture', 'image', 'none'] as const;
 export type BlockTone = (typeof BLOCK_TONES)[number];
 export type BlockSpacing = (typeof BLOCK_SPACINGS)[number];
 export type ColumnRatio = (typeof COLUMN_RATIOS)[number];
 export type PageBrand = (typeof PAGE_BRANDS)[number];
 export type PageFont = (typeof PAGE_FONTS)[number];
 export type SiteTheme = (typeof SITE_THEMES)[number];
+export type HeroArt = (typeof HERO_ART)[number];
 /** Props shared by every page block (stored in the Puck document). */
 export interface BlockBaseProps {
   id: string;
@@ -105,6 +107,15 @@ export interface BlockPropsMap {
     body: string;
     button: string;
     href: string;
+    /** Optional decorative texts; empty means the built-in (locale-aware) default. */
+    note?: string;
+    scrollHint?: string;
+    artCaption?: string;
+    artIndex?: string;
+    /** Artwork column: the built-in sculpture (default), an image, or none. */
+    art?: HeroArt;
+    image?: string;
+    alt?: string;
   };
   ImageText: BlockBaseProps & { title: string; body: string; image: string; alt: string };
   Image: BlockBaseProps & { image: string; alt: string };
@@ -120,21 +131,69 @@ export interface BlockPropsMap {
     summaryField: string;
     linkField: string;
     limit: number;
+    eyebrow?: string;
+    viewAllLabel?: string;
+    emptyText?: string;
+    /** Show the link to the full collection (default true). */
+    showViewAll?: boolean;
   };
-  ContactForm: BlockBaseProps & { title: string; body: string };
+  ContactForm: BlockBaseProps & {
+    title: string;
+    body: string;
+    eyebrow?: string;
+    nameLabel?: string;
+    emailLabel?: string;
+    messageLabel?: string;
+    submitLabel?: string;
+    successMessage?: string;
+  };
   Columns: BlockBaseProps & { ratio: ColumnRatio; left: PageBlock[]; right: PageBlock[] };
 }
 /** Field keys of each block type (excluding the shared id/tone/spacing). */
 export const BLOCK_FIELDS = {
-  Hero: ['eyebrow', 'title', 'body', 'button', 'href'],
+  Hero: [
+    'eyebrow',
+    'title',
+    'body',
+    'button',
+    'href',
+    'art',
+    'image',
+    'alt',
+    'note',
+    'scrollHint',
+    'artCaption',
+    'artIndex',
+  ],
   ImageText: ['title', 'body', 'image', 'alt'],
   Image: ['image', 'alt'],
   RichText: ['html'],
   Gallery: ['title', 'images'],
   Button: ['label', 'href'],
   FAQ: ['title', 'items'],
-  ContentList: ['title', 'model', 'titleField', 'imageField', 'summaryField', 'linkField', 'limit'],
-  ContactForm: ['title', 'body'],
+  ContentList: [
+    'title',
+    'model',
+    'titleField',
+    'imageField',
+    'summaryField',
+    'linkField',
+    'limit',
+    'showViewAll',
+    'eyebrow',
+    'viewAllLabel',
+    'emptyText',
+  ],
+  ContactForm: [
+    'title',
+    'body',
+    'eyebrow',
+    'nameLabel',
+    'emailLabel',
+    'messageLabel',
+    'submitLabel',
+    'successMessage',
+  ],
   Columns: ['ratio', 'left', 'right'],
 } as const satisfies {
   [K in BlockType]: readonly Exclude<keyof BlockPropsMap[K], keyof BlockBaseProps>[];

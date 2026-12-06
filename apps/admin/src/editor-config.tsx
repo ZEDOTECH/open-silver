@@ -1,3 +1,4 @@
+import { isValidElement } from 'react';
 import type { ComponentConfig, Config, Field } from '@puckeditor/core';
 import {
   BLOCK_SPACINGS,
@@ -31,6 +32,27 @@ const text = (label: string, inline = false) => ({
   type: 'text' as const,
   label,
   ...(inline ? { contentEditable: true } : {}),
+});
+/**
+ * Optional text with a built-in default: the placeholder shows the default, which the block renders
+ * while the field is empty.
+ */
+const optionalText = (label: string, placeholder: string, inline = false) => ({
+  ...text(label, inline),
+  placeholder,
+});
+const optionalTextarea = (label: string, placeholder: string) => ({
+  type: 'textarea' as const,
+  label,
+  placeholder,
+});
+const toggle = (label: string) => ({
+  type: 'radio' as const,
+  label,
+  options: [
+    { label: '顯示', value: true },
+    { label: '隱藏', value: false },
+  ],
 });
 const textarea = (label: string, inline = false) => ({
   type: 'textarea' as const,
@@ -106,16 +128,37 @@ async function contentListFields(data: { props: Record<string, unknown> }, field
   };
 }
 
+/**
+ * Puck turns an inline-editable field into an editing element even when its value is empty, which
+ * would hide the block's built-in default text on the canvas. For the listed optional fields an
+ * empty editing element is dropped, so the canvas shows the same default as the site (the field is
+ * then edited in the sidebar until it has a value).
+ */
+function withDefaults(props: any, keys: readonly string[]) {
+  const out = { ...props };
+  for (const key of keys) {
+    const value = out[key];
+    if (isValidElement(value)) {
+      const inner = (value.props as { value?: unknown }).value;
+      if (inner === undefined || inner === null || inner === '') out[key] = undefined;
+    }
+  }
+  return out;
+}
+const HERO_DEFAULT_TEXTS = ['note', 'scrollHint', 'artCaption', 'artIndex'] as const;
+const LIST_DEFAULT_TEXTS = ['eyebrow', 'viewAllLabel', 'emptyText'] as const;
+const CONTACT_DEFAULT_TEXTS = ['eyebrow'] as const;
+
 function CanvasContentList(p: any) {
   const env = useBlockEnv();
   const { locale } = useCanvas();
   const items = usePublishedItems(p.model, Number(p.limit) || 3, locale);
-  return <ContentListBlock {...p} items={items} env={env} />;
+  return <ContentListBlock {...withDefaults(p, LIST_DEFAULT_TEXTS)} items={items} env={env} />;
 }
 /** Render a shared block with the canvas environment. */
-const withEnv = (Block: (props: any) => any) =>
+const withEnv = (Block: (props: any) => any, defaults: readonly string[] = []) =>
   function CanvasBlock(props: any) {
-    return <Block {...props} env={useBlockEnv()} />;
+    return <Block {...withDefaults(props, defaults)} env={useBlockEnv()} />;
   };
 
 type BlockConfig<K extends BlockType> = ComponentConfig<any> & {
@@ -131,7 +174,31 @@ const components: { [K in BlockType]: BlockConfig<K> } = {
       body: textarea('內文', true),
       button: text('按鈕文字', true),
       href: text('連結'),
+      art: {
+        type: 'select',
+        label: '右側視覺',
+        options: [
+          { label: '幾何插畫（預設）', value: 'sculpture' },
+          { label: '圖片', value: 'image' },
+          { label: '不顯示（文字滿版）', value: 'none' },
+        ],
+      },
+      image: { ...media, label: '視覺圖片' },
+      alt: text('圖片說明'),
       ...common,
+      note: optionalText('底部標註（留空使用預設）', '01 — IDEAS INTO IMPACT', true),
+      scrollHint: optionalText('捲動提示（留空使用預設）', 'SCROLL TO EXPLORE ↓', true),
+      artCaption: optionalText('視覺說明（留空使用預設）', 'FORM / MATERIAL / EVERYDAY', true),
+      artIndex: optionalText('視覺編號（留空使用預設）', 'Z—01', true),
+    },
+    // The image fields only apply to the image artwork.
+    resolveFields: (data, { fields }) => {
+      const image = data.props.art === 'image';
+      return {
+        ...fields,
+        image: { ...fields.image, visible: image },
+        alt: { ...fields.alt, visible: image },
+      };
     },
     defaultProps: {
       eyebrow: '為每一種可能',
@@ -139,8 +206,9 @@ const components: { [K in BlockType]: BlockConfig<K> } = {
       body: '在這裡說說你的品牌。',
       button: '了解更多',
       href: '/content/products',
+      art: 'sculpture',
     },
-    render: withEnv(HeroBlock),
+    render: withEnv(HeroBlock, HERO_DEFAULT_TEXTS),
   },
   Image: {
     label: '圖片／封面',
@@ -221,7 +289,14 @@ const components: { [K in BlockType]: BlockConfig<K> } = {
       summaryField: text('摘要欄位'),
       linkField: text('連結欄位（留空使用詳情頁）'),
       limit: { type: 'number', label: '顯示筆數', min: 1, max: 24 },
+      showViewAll: toggle('「查看全部」連結'),
       ...common,
+      eyebrow: optionalText('標題上方小字（留空使用預設）', 'SELECTED / COLLECTION', true),
+      viewAllLabel: optionalText('「查看全部」文字（留空使用預設）', '查看全部 / View all', true),
+      emptyText: optionalTextarea(
+        '沒有內容時的說明（留空使用預設）',
+        '目前尚無已發布內容。 / No published content yet.',
+      ),
     },
     resolveFields: (data, { fields }) => contentListFields(data, fields),
     defaultProps: {
@@ -232,14 +307,35 @@ const components: { [K in BlockType]: BlockConfig<K> } = {
       summaryField: 'summary',
       linkField: '',
       limit: 3,
+      showViewAll: true,
     },
     render: CanvasContentList,
   },
   ContactForm: {
     label: '聯絡表單',
-    fields: { title: text('標題', true), body: textarea('說明', true), ...common },
+    fields: {
+      title: text('標題', true),
+      body: textarea('說明', true),
+      ...common,
+      eyebrow: optionalText('標題上方小字（留空使用預設）', 'LET’S TALK', true),
+      // Form texts are edited here only: on the canvas they sit inside disabled form controls.
+      nameLabel: optionalText('姓名欄標籤（留空使用預設）', '姓名 / Your name'),
+      emailLabel: optionalText('信箱欄標籤（留空使用預設）', '電子信箱 / Email address'),
+      messageLabel: optionalText(
+        '訊息欄標籤（留空使用預設）',
+        '告訴我們你的想法 / What are you thinking about?',
+      ),
+      submitLabel: optionalText(
+        '送出按鈕文字（留空使用預設）',
+        '開始對話 ↗ / Start a conversation ↗',
+      ),
+      successMessage: optionalTextarea(
+        '送出成功訊息（留空使用預設）',
+        '謝謝你，我們已收到你的訊息。 / Thank you. Your message has been received.',
+      ),
+    },
     defaultProps: { title: '一起，讓想法成真。', body: '告訴我們你的需求。' },
-    render: withEnv(ContactFormBlock),
+    render: withEnv(ContactFormBlock, CONTACT_DEFAULT_TEXTS),
   },
   Columns: {
     label: '欄位容器',

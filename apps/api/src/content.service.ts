@@ -25,6 +25,8 @@ import {
   cleanHtml,
 } from './domain';
 import type { PublishStatus } from '@silver/contracts';
+import { SITE_SETTINGS_FIELDS, SITE_SETTINGS_INITIAL_VALUES } from './site-settings';
+import { fieldSchema } from './domain';
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 /** Admin-only publication state of a translation (see publishStatus in @silver/contracts). */
 export function translationStatus(
@@ -90,6 +92,79 @@ export class ContentService {
           create: { id: 'site', mediaIndexed: true },
           update: { mediaIndexed: true },
         });
+      },
+      { timeout: 60000 },
+    );
+  }
+  /**
+   * Startup upgrade: append the site settings fields a deployment's `site` model is missing (added
+   * after it was created), leaving existing fields and values untouched. Existing site entries get
+   * the initial values of the newly added fields only (draft and live alike, so their publication
+   * state is unchanged). Idempotent: once every field exists this does nothing.
+   */
+  async initializeSiteSettings() {
+    const actorId = 'system:site-settings-upgrade';
+    await this.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "SiteState" WHERE id = 'site' FOR UPDATE`;
+        const model = await tx.contentModel.findUnique({ where: { key: 'site' } });
+        if (!model) return;
+        const fields = model.fields as unknown as Field[];
+        const added = SITE_SETTINGS_FIELDS.filter((f) => !fields.some((x) => x.key === f.key)).map(
+          (f) => fieldSchema.parse(f),
+        );
+        if (!added.length) return;
+        const next = [...fields, ...added];
+        const updated = await tx.contentModel.update({
+          where: { id: model.id },
+          data: { fields: json(next), version: { increment: 1 } },
+        });
+        await tx.modelVersion.create({
+          data: {
+            modelId: model.id,
+            version: updated.version,
+            definition: json({
+              key: model.key,
+              name: model.name,
+              ...(model.nameEn ? { nameEn: model.nameEn } : {}),
+              singleton: model.singleton,
+              fields: next,
+            }),
+            actorId,
+          },
+        });
+        await tx.audit.create({
+          data: { ...(await auditActor(tx, actorId)), action: 'model.update', subjectId: model.id },
+        });
+        const initial = added.filter((f) => f.key in SITE_SETTINGS_INITIAL_VALUES);
+        const fill = (snapshot: any) => {
+          if (!snapshot?.data) return snapshot;
+          const data = { ...snapshot.data };
+          for (const f of initial)
+            if (data[f.key] === undefined) data[f.key] = SITE_SETTINGS_INITIAL_VALUES[f.key];
+          return { ...snapshot, data };
+        };
+        const translations = initial.length
+          ? await tx.translation.findMany({ where: { entry: { modelId: model.id } } })
+          : [];
+        for (const t of translations) {
+          const draft = fill(t.draft),
+            published = fill(t.published);
+          if (isDeepStrictEqual(draft, t.draft) && isDeepStrictEqual(published, t.published))
+            continue;
+          const saved = await tx.translation.update({
+            where: { id: t.id },
+            data: {
+              draft: json(draft),
+              ...(published ? { published: json(published) } : {}),
+              revision: { increment: 1 },
+            },
+          });
+          await tx.revision.create({
+            data: { translationId: t.id, revision: saved.revision, payload: json(draft), actorId },
+          });
+        }
+        await this.touch(tx);
       },
       { timeout: 60000 },
     );

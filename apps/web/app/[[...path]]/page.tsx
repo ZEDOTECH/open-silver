@@ -1,6 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation';
-import { get } from '../../lib/api';
-import { Shell, Pages, Cards, Detail } from '../../components/site';
+import { get, siteDefaultTheme } from '../../lib/api';
+import { Shell, Pages, Cards, Detail, modelLabel } from '../../components/site';
 import { alternateContentPath, previewQuery } from '../../lib/routing';
 import { themes } from '../../lib/themes';
 import {
@@ -23,8 +23,12 @@ type SearchParams = {
 };
 const previewToken = (search: SearchParams) =>
   typeof search.preview === 'string' && search.preview ? search.preview : undefined;
-function parse(path: string[] = []) {
-  const [theme = 'studio', locale = 'zh-TW', ...rest] = path;
+/**
+ * Route segments: /{theme}/{locale}/... The bare "/" uses the default design from the site settings
+ * (see siteDefaultTheme); every other URL names its theme explicitly.
+ */
+async function parse(path: string[] = []) {
+  const [theme = await siteDefaultTheme(), locale = 'zh-TW', ...rest] = path;
   if (!themes.some((item) => item.id === theme) || !['zh-TW', 'en'].includes(locale)) notFound();
   if (rest[0] === 'content' && rest.length > 3) notFound();
   return { theme, locale, rest };
@@ -36,7 +40,7 @@ export async function generateMetadata({
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<SearchParams>;
 }): Promise<Metadata> {
-  const { locale, rest } = parse((await params).path);
+  const { locale, rest } = await parse((await params).path);
   const search = await searchParams;
   const requestedPage = Number(search.page ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
@@ -110,7 +114,7 @@ export default async function Page({
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<SearchParams>;
 }) {
-  const ctx = parse((await params).path);
+  const ctx = await parse((await params).path);
   const search = await searchParams;
   const token = previewToken(search);
   // Set when the API actually served the draft for this route (the token matched it).
@@ -177,7 +181,7 @@ export default async function Page({
       };
       body = (
         <main className="page-block listing">
-          <div className="eyebrow">EXPLORE / {ctx.rest[1].toUpperCase()}</div>
+          <div className="eyebrow">EXPLORE / {modelLabel(schema.data, ctx.locale)}</div>
           <h1>{ctx.locale === 'en' ? schema.data.nameEn || schema.data.name : schema.data.name}</h1>
           {category && Boolean(categories?.data.length) && (
             <form method="get" className="category-filter">

@@ -40,7 +40,7 @@ import { confirmLeave, useUnsaved } from './unsaved';
 import { Pagination } from './pagination';
 import { AssetPicker } from './asset-picker';
 import { PageEditor } from './editor';
-import { storedTheme } from './canvas';
+import { loadSiteDefaultTheme, storedTheme } from './canvas';
 import { openPreview, StatusPill, translationStatus, ViewOnSite, liveUrl } from './status';
 import './style.css';
 import { RichInput } from './rich-input';
@@ -84,14 +84,17 @@ function App() {
     setModels(r.data);
   }
   useEffect(() => {
-    api('admin/me')
-      .then((r) => {
-        setUser(r.data);
-        setCsrf(r.data.csrf);
-        return refresh();
-      })
-      .catch(() => {})
-      .finally(() => setReady(true));
+    Promise.all([
+      api('admin/me')
+        .then((r) => {
+          setUser(r.data);
+          setCsrf(r.data.csrf);
+          return refresh();
+        })
+        .catch(() => {}),
+      // Preview and "view on site" links default to the site's design (see storedTheme).
+      loadSiteDefaultTheme(),
+    ]).finally(() => setReady(true));
   }, []);
   function report(e: unknown) {
     setError((e as Error).message);
@@ -847,6 +850,8 @@ function Contents({
   async function publish(unpublish = false) {
     try {
       await changePublication(unpublish);
+      // The published site settings decide the default preview design.
+      if (model.key === 'site') void loadSiteDefaultTheme();
     } catch (e) {
       report(e);
     }

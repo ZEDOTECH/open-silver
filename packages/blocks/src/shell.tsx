@@ -36,14 +36,41 @@ export function BrandName({ name }: { name: string }) {
   );
 }
 
-/** Published site settings shown in the header and footer. */
-export type SiteSettings = { title?: string; tagline?: string; email?: string; address?: string };
+/** Published site settings (the `site` singleton) used by the header, footer and site frame. */
+export type SiteSettings = {
+  title?: string;
+  tagline?: string;
+  email?: string;
+  address?: string;
+  /** Media id of a logo image replacing the built-in mark. */
+  logo?: string;
+  footer_note?: string;
+  /** Footer copyright line; `{year}` is replaced by the current year. */
+  copyright?: string;
+  default_theme?: string;
+  show_theme_switcher?: boolean;
+  theme_switcher_label?: string;
+};
+/** Turns a media id into an image URL for the current environment. */
+type MediaUrl = (id: string) => string;
 export type NavLink = { id: string; title: string; url: string };
 
-function Wordmark({ site, homeHref }: { site: SiteSettings; homeHref: string }) {
+function Wordmark({
+  site,
+  homeHref,
+  mediaUrl,
+}: {
+  site: SiteSettings;
+  homeHref: string;
+  mediaUrl?: MediaUrl;
+}) {
   return (
     <a className="wordmark" href={homeHref} aria-label={site.title ?? 'ZEDOTECH Design'}>
-      <BrandMark />
+      {site.logo && mediaUrl ? (
+        <img className="logo-image" src={mediaUrl(site.logo)} alt={site.title ?? ''} />
+      ) : (
+        <BrandMark />
+      )}
       <BrandName name={site.title ?? 'ZEDOTECH Design'} />
     </a>
   );
@@ -53,15 +80,18 @@ export function SiteHeader({
   site,
   homeHref,
   nav,
+  mediaUrl,
 }: {
   site: SiteSettings;
   homeHref: string;
+  /** Needed to show an uploaded logo (`site.logo`); without it the built-in mark is shown. */
+  mediaUrl?: MediaUrl;
   /** The navigation element (the site keeps it live; the editor renders it statically). */
   nav: ReactNode;
 }) {
   return (
     <header className="site-header">
-      <Wordmark site={site} homeHref={homeHref} />
+      <Wordmark site={site} homeHref={homeHref} mediaUrl={mediaUrl} />
       {nav}
     </header>
   );
@@ -109,11 +139,20 @@ export function SiteNav({
   );
 }
 
-export function SiteFooter({ site, homeHref }: { site: SiteSettings; homeHref: string }) {
+export function SiteFooter({
+  site,
+  homeHref,
+  mediaUrl,
+}: {
+  site: SiteSettings;
+  homeHref: string;
+  mediaUrl?: MediaUrl;
+}) {
+  const year = new Date().getFullYear();
   return (
     <footer className="site-footer">
       <div>
-        <Wordmark site={site} homeHref={homeHref} />
+        <Wordmark site={site} homeHref={homeHref} mediaUrl={mediaUrl} />
         <p>{site.tagline}</p>
       </div>
       <div>
@@ -122,9 +161,15 @@ export function SiteFooter({ site, homeHref }: { site: SiteSettings; homeHref: s
       </div>
       <div className="footer-bottom">
         <span>
-          © {new Date().getFullYear()} {site.title}. ALL RIGHTS RESERVED.
+          {site.copyright ? (
+            site.copyright.replaceAll('{year}', String(year))
+          ) : (
+            <>
+              © {year} {site.title}. ALL RIGHTS RESERVED.
+            </>
+          )}
         </span>
-        <span>DESIGNED TO KEEP EVOLVING.</span>
+        <span>{site.footer_note || 'DESIGNED TO KEEP EVOLVING.'}</span>
       </div>
     </footer>
   );

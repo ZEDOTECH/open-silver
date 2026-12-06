@@ -2,7 +2,7 @@
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <main className="error-page">
-      <span>ZEDOTECH Design</span>
+      <span>ERROR / 發生錯誤</span>
       <h1>內容暫時無法載入</h1>
       <p>請確認 API 服務已啟動；預覽連結可能已過期。</p>
       <button className="cta" onClick={reset}>

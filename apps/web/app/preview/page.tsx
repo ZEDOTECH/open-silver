@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { entryPath, sitePath } from '@silver/contracts';
-import { get } from '../../lib/api';
+import { get, siteDefaultTheme } from '../../lib/api';
 import { themes } from '../../lib/themes';
 import { Shell, Pages, Detail } from '../../components/site';
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export default async function Preview({
 }) {
   const { token, theme: requested } = await searchParams;
   const r = await get('preview?token=' + encodeURIComponent(token ?? ''));
-  const theme = themes.some((t) => t.id === requested) ? requested! : 'studio';
+  const theme = themes.some((t) => t.id === requested) ? requested! : await siteDefaultTheme();
   const path = entryPath({ type: r.data.type, id: r.data.id, slug: r.data.slug });
   if (path !== null) redirect(sitePath(theme, r.data.locale, path, token));
   const ctx = { theme, locale: r.data.locale, preview: token };

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ContactFormLabels } from './blocks';
 
 /**
  * Everything environment-specific a block needs. The public site and the admin canvas each build
@@ -11,8 +12,11 @@ export interface BlockEnv {
   mediaUrl: (id: string) => string;
   /** Turn a stored link ("/about", "https://…", "mailto:…") into an href for this environment. */
   href: (value: string) => string;
-  /** The form placed inside ContactForm blocks (interactive on the site, inert in the editor). */
-  contactForm?: ReactNode;
+  /**
+   * The form placed inside ContactForm blocks (interactive on the site, inert in the editor), given
+   * the block's configurable labels.
+   */
+  contactForm?: (labels: ContactFormLabels) => ReactNode;
 }
 
 /** Site routing for stored links: internal paths gain the theme/locale prefix; unsafe values become "#". */

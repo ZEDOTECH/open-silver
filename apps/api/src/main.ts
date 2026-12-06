@@ -116,6 +116,7 @@ export async function createApp() {
   app.enableShutdownHooks();
   await app.get(ContentService).initializeMediaIndex();
   await app.get(WebsiteService).initializeLegacyTargets();
+  await app.get(ContentService).initializeSiteSettings();
   app.use((req: any, res: any, next: any) => {
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     next();
