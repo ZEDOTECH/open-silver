@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import './style.css';
+import '@silver/blocks/styles.css';
 export const metadata: Metadata = {
   title: '企業網站',
 };

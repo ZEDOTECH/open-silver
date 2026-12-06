@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
-import { href } from '../lib/api';
+import { SiteNav, type NavLink as Link } from '@silver/blocks';
 
-type Link = { id: string; title: string; url: string };
+/** Live site menu: the shared SiteNav markup, refreshed when the published navigation changes. */
 export function SiteNavigation({
   initialLinks,
   theme,
@@ -63,27 +63,5 @@ export function SiteNavigation({
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [locale]);
-  return (
-    <nav aria-label="網站導覽">
-      {links.map((link) => (
-        <a key={link.id} href={href(link.url, theme, locale)}>
-          {link.title}
-        </a>
-      ))}
-      <a
-        className="language"
-        title={
-          alternatePath === null
-            ? locale === 'en'
-              ? 'This page has no Chinese translation. Visit the Chinese homepage.'
-              : '此頁尚無英文翻譯，前往英文首頁。'
-            : '切換此頁語言'
-        }
-        href={`/${theme}/${locale === 'en' ? 'zh-TW' : 'en'}${alternatePath ?? ''}`}
-      >
-        {locale === 'en' ? '中文' : 'EN'}
-        {alternatePath === null ? (locale === 'en' ? ' · 首頁' : ' · Home') : ''} ↗
-      </a>
-    </nav>
-  );
+  return <SiteNav links={links} theme={theme} locale={locale} alternatePath={alternatePath} />;
 }

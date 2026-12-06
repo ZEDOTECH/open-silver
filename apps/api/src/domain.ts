@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import sanitizeHtml from 'sanitize-html';
+// Type-only: block names/fields are defined once in @silver/contracts (the API never loads it at runtime).
+import type { BlockPropsMap, BlockType } from '@silver/contracts';
 export class DomainError extends Error {}
 export const localeSchema = z.enum(['zh-TW', 'en']);
 export const keySchema = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
@@ -77,7 +79,7 @@ const base = {
   spacing: z.enum(['compact', 'normal', 'generous']).optional(),
   tone: z.enum(['light', 'brand', 'dark']).optional(),
 };
-const blockProps: Record<string, z.ZodType> = {
+export const blockProps = {
   Hero: z
     .object({ ...base, eyebrow: text, title: text, body: text, button: text, href: url })
     .strict(),
@@ -120,7 +122,14 @@ const blockProps: Record<string, z.ZodType> = {
       right: z.array(z.unknown()),
     })
     .strict(),
-};
+} satisfies { [K in BlockType]: z.ZodType };
+type BlockKeyMismatch = {
+  [K in BlockType]:
+    | Exclude<keyof z.input<(typeof blockProps)[K]>, keyof BlockPropsMap[K]>
+    | Exclude<keyof BlockPropsMap[K], keyof z.input<(typeof blockProps)[K]>>;
+}[BlockType];
+// Compile-time guard: every block schema accepts exactly the fields declared in @silver/contracts.
+export const blockPropsMatchContracts: [BlockKeyMismatch] extends [never] ? true : never = true;
 export type Page = { schemaVersion: 1; content: any[]; root: { props: Record<string, unknown> } };
 export function validatePage(input: unknown): Page | null {
   if (input == null) return null;
@@ -146,7 +155,7 @@ export function validatePage(input: unknown): Page | null {
   function block(b: unknown, depth = 0): any {
     if (depth > 3 || ++count > 100) throw new DomainError('頁面區塊過多或層級過深');
     const envelope = z.object({ type: z.string(), props: z.unknown() }).strict().parse(b);
-    const schema = blockProps[envelope.type];
+    const schema = (blockProps as Record<string, z.ZodType>)[envelope.type];
     if (!schema) throw new DomainError('未知的頁面元件');
     const props = schema.parse(envelope.props) as any;
     if (ids.has(props.id)) throw new DomainError('頁面元件 ID 重複');

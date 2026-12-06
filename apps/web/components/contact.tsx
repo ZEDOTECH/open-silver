@@ -1,11 +1,14 @@
 'use client';
 import { useState } from 'react';
+import { ContactFormView } from '@silver/blocks';
 export function Contact({ api, english }: { api: string; english: boolean }) {
   const [status, setStatus] = useState(''),
     [busy, setBusy] = useState(false);
   return (
-    <form
-      className="contact-form"
+    <ContactFormView
+      english={english}
+      busy={busy}
+      status={status}
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -30,39 +33,6 @@ export function Contact({ api, english }: { api: string; english: boolean }) {
           setBusy(false);
         }
       }}
-    >
-      <div className="form-row">
-        <label>
-          {english ? 'Your name' : '姓名'}
-          <input name="name" autoComplete="name" required maxLength={100} />
-        </label>
-        <label>
-          {english ? 'Email address' : '電子信箱'}
-          <input name="email" type="email" autoComplete="email" required maxLength={254} />
-        </label>
-      </div>
-      <label>
-        {english ? 'What are you thinking about?' : '告訴我們你的想法'}
-        <textarea name="message" required minLength={5} maxLength={5000} rows={3} />
-      </label>
-      <div className="honeypot" aria-hidden="true">
-        <label>
-          Website
-          <input name="website" tabIndex={-1} autoComplete="off" />
-        </label>
-      </div>
-      <button className="cta" disabled={busy}>
-        {busy
-          ? english
-            ? 'Sending…'
-            : '傳送中…'
-          : english
-            ? 'Start a conversation ↗'
-            : '開始對話 ↗'}
-      </button>
-      <p role="status" className="form-status">
-        {status}
-      </p>
-    </form>
+    />
   );
 }

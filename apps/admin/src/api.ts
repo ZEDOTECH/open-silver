@@ -1,4 +1,5 @@
-export const API = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+// `?.` keeps this module importable outside Vite (the block registry test runs it under tsx).
+export const API = import.meta.env?.VITE_API_URL ?? 'http://localhost:4000';
 let csrf = '';
 export function setCsrf(value: string) {
   csrf = value;

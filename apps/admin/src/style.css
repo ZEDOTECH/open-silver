@@ -1203,86 +1203,24 @@ tbody tr:hover {
   font-size: var(--text-caption);
   color: #f1d791;
 }
-.canvas-page {
-  font-family: 'Noto Sans TC', sans-serif;
-  color: #264538;
+.canvas-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-caption);
+  color: var(--muted);
+  white-space: nowrap;
 }
-.block-preview {
-  padding: 30px;
-  background: #f8faf4;
-}
-.hero-preview {
-  padding: 60px 35px;
-  background: #eaf0df;
-}
-.hero-preview h1 {
-  font-size: 35px;
-  white-space: pre-line;
-}
-.preview-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 20px;
-}
-.preview-cards img {
-  width: 100%;
-  max-height: 200px;
-  object-fit: cover;
-}
-.preview-cards article {
-  padding: 20px;
-  background: #fff;
-  border: 1px solid #e1e7d8;
-}
-.image-placeholder {
-  background: #dce6ce;
-  min-height: 140px;
-  display: grid;
-  place-items: center;
-}
-.fake-input {
-  padding: 12px;
-  background: #fff;
-  border: 1px solid #dde6d2;
-  margin: 10px 0;
-  color: #596b60;
+.canvas-theme select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: #263a34;
 }
 .mobile-toggle {
   display: none;
-}
-.canvas-page {
-  --preview-accent: #254c3e;
-  --preview-surface: #eaf0df;
-}
-.canvas-page.brand-navy {
-  --preview-accent: #314a66;
-  --preview-surface: #e4e9ee;
-}
-.canvas-page.brand-clay {
-  --preview-accent: #8d5949;
-  --preview-surface: #efe4da;
-}
-.canvas-page.font-serif {
-  font-family: Georgia, 'Noto Serif TC', serif;
-}
-.canvas-page .button {
-  background: var(--preview-accent);
-}
-.canvas-page .hero-preview,
-.preview-tone-brand > .block-preview {
-  background: var(--preview-surface);
-}
-.preview-tone-dark > .block-preview {
-  background: var(--preview-accent);
-  color: white;
-}
-.preview-space-compact > .block-preview {
-  padding-top: 18px;
-  padding-bottom: 18px;
-}
-.preview-space-generous > .block-preview {
-  padding-top: 65px;
-  padding-bottom: 65px;
 }
 @media (min-width: 1450px) {
   .content-area {
@@ -1615,10 +1553,6 @@ table {
 .rich-input [contenteditable] {
   font-size: var(--text-ui);
   line-height: 1.8;
-}
-.canvas-page {
-  font-size: 1.125rem;
-  line-height: 1.75;
 }
 @media (max-width: 760px) {
   .welcome-banner > div:first-child {

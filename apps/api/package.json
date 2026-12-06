@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/domain.test.ts",
+    "test": "tsx --test test/domain.test.ts test/blocks.test.ts",
     "test:integration": "tsx --test test/integration.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
@@ -32,6 +32,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@silver/contracts": "workspace:*",
     "@electric-sql/pglite": "^0.5.11",
     "@electric-sql/pglite-socket": "0.2.14",
     "@types/cookie-parser": "^1.4.9",

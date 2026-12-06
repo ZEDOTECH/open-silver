@@ -13,8 +13,5 @@ export async function get<T = any>(path: string): Promise<T> {
 }
 export const content = (type: string, locale: string) =>
   get<ApiResponse<ContentDocument[]>>(`content/${encodeURIComponent(type)}?locale=${locale}`);
-export function href(value: string, theme: string, locale: string) {
-  if (value.startsWith('/') && !value.startsWith('//'))
-    return `/${theme}/${locale}${value === '/' ? '' : value}`;
-  return /^(https?:\/\/|mailto:|#)/.test(value) && !/[\\\u0000-\u0020]/.test(value) ? value : '#';
-}
+/** Stored-link routing lives in @silver/blocks so the editor canvas resolves links the same way. */
+export { siteHref as href } from '@silver/blocks';

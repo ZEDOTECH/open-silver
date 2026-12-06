@@ -1,10 +1,20 @@
-import type { ContentDocument, PageDocument } from '@silver/contracts';
+import type { ContentDocument, PageBlock, PageDocument } from '@silver/contracts';
+import {
+  blockRenderers,
+  Cards as SharedCards,
+  ColumnsBlock,
+  ContentListBlock,
+  pageClassName,
+  SiteFooter,
+  SiteHeader,
+  type BlockEnv,
+  type CardFields,
+} from '@silver/blocks';
 import { get, href, publicBase } from '../lib/api';
 import { Contact } from './contact';
 import { SiteNavigation } from './site-navigation';
 import { loadNavigation } from '../lib/navigation';
 import { themes } from '../lib/themes';
-import { BrandMark, BrandName } from './brand-mark';
 type Context = {
   theme: string;
   locale: string;
@@ -26,39 +36,21 @@ export async function Shell({
   return (
     <div className={`site ${theme}`} lang={locale === 'en' ? 'en' : 'zh-Hant'}>
       {preview && <div className="preview-notice">草稿預覽 · 連結於 5 分鐘後失效 · 不會公開</div>}
-      <header className="site-header">
-        <a className="wordmark" href={root} aria-label={data.title ?? 'ZEDOTECH Design'}>
-          <BrandMark />
-          <BrandName name={data.title ?? 'ZEDOTECH Design'} />
-        </a>
-        <SiteNavigation
-          initialLinks={nav.navigation}
-          initialVersion={nav.version}
-          theme={theme}
-          locale={locale}
-          alternatePath={alternatePath}
-        />
-      </header>
+      <SiteHeader
+        site={data}
+        homeHref={root}
+        nav={
+          <SiteNavigation
+            initialLinks={nav.navigation}
+            initialVersion={nav.version}
+            theme={theme}
+            locale={locale}
+            alternatePath={alternatePath}
+          />
+        }
+      />
       {children}
-      <footer className="site-footer">
-        <div>
-          <a className="wordmark" href={root} aria-label={data.title ?? 'ZEDOTECH Design'}>
-            <BrandMark />
-            <BrandName name={data.title ?? 'ZEDOTECH Design'} />
-          </a>
-          <p>{data.tagline}</p>
-        </div>
-        <div>
-          <a href={'mailto:' + data.email}>{data.email}</a>
-          <p>{data.address}</p>
-        </div>
-        <div className="footer-bottom">
-          <span>
-            © {new Date().getFullYear()} {data.title}. ALL RIGHTS RESERVED.
-          </span>
-          <span>DESIGNED TO KEEP EVOLVING.</span>
-        </div>
-      </footer>
+      <SiteFooter site={data} homeHref={root} />
       <nav className="demo-switch" aria-label="示範外觀">
         <span>DEMO / SAME CONTENT, DIFFERENT DESIGN</span>
         {themes.map((item) => (
@@ -78,204 +70,61 @@ export async function Shell({
 }
 const imageUrl = (id: string, preview?: string) =>
   `${publicBase()}/api/v1/media/${encodeURIComponent(id)}${preview ? '?preview=' + encodeURIComponent(preview) : ''}`;
+/** Environment for the shared @silver/blocks renderers on the public site. */
+function blockEnv(ctx: Context): BlockEnv {
+  return {
+    theme: ctx.theme,
+    locale: ctx.locale,
+    mediaUrl: (id) => imageUrl(id, ctx.preview),
+    href: (value) => href(value, ctx.theme, ctx.locale),
+    contactForm: <Contact api={publicBase()} english={ctx.locale === 'en'} />,
+  };
+}
 export function Pages({ page, ...ctx }: { page: PageDocument } & Context) {
   return (
-    <main
-      className={`brand-${page.root.props.brand ?? 'forest'} font-${page.root.props.font ?? 'sans'}`}
-    >
-      {page.content.map((b: any) => (
+    <main className={pageClassName(page.root.props)}>
+      {page.content.map((b) => (
         <Block key={b.props.id} block={b} {...ctx} />
       ))}
     </main>
   );
 }
-async function Block({ block, ...ctx }: { block: any } & Context) {
-  const p = block.props;
-  const en = ctx.locale === 'en';
-  const className = `page-block block-${block.type.toLowerCase()} tone-${p.tone ?? 'light'} space-${p.spacing ?? 'normal'}`;
+function Block({ block, ...ctx }: { block: PageBlock } & Context) {
+  const p = block.props as any;
+  const env = blockEnv(ctx);
   if (block.type === 'Columns')
     return (
-      <section className={`${className} columns ${p.ratio}`}>
-        <div>
-          {p.left.map((b: any) => (
-            <Block key={b.props.id} block={b} {...ctx} />
-          ))}
-        </div>
-        <div>
-          {p.right.map((b: any) => (
-            <Block key={b.props.id} block={b} {...ctx} />
-          ))}
-        </div>
-      </section>
-    );
-  if (block.type === 'Hero')
-    return (
-      <section className={className}>
-        <div className="hero-content">
-          <div className="eyebrow">
-            <span /> {p.eyebrow}
-          </div>
-          <h1>{p.title}</h1>
-          <p>{p.body}</p>
-          {p.button && (
-            <a className="cta" href={href(p.href, ctx.theme, ctx.locale)}>
-              {p.button} <span>↗</span>
-            </a>
-          )}
-          <div className="hero-note">
-            <span>01 — IDEAS INTO IMPACT</span>
-            <span>SCROLL TO EXPLORE ↓</span>
-          </div>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="sculpture">
-            <div className="sculpture-ball" />
-            <div className="sculpture-arch" />
-            <div className="sculpture-block" />
-          </div>
-          <span className="art-caption">FORM / MATERIAL / EVERYDAY</span>
-          <span className="art-number">Z—01</span>
-        </div>
-      </section>
-    );
-  if (block.type === 'RichText')
-    return (
-      <section className={className}>
-        <div className="prose" dangerouslySetInnerHTML={{ __html: p.html }} />
-      </section>
-    );
-  if (block.type === 'Image')
-    return p.image ? (
-      <section className={className}>
-        <img className="detail-image" src={imageUrl(p.image, ctx.preview)} alt={p.alt} />
-      </section>
-    ) : null;
-  if (block.type === 'ImageText')
-    return (
-      <section className={`${className} image-text`}>
-        {p.image && <img src={imageUrl(p.image, ctx.preview)} alt={p.alt} />}
-        <div>
-          <h2>{p.title}</h2>
-          <p>{p.body}</p>
-        </div>
-      </section>
-    );
-  if (block.type === 'Gallery')
-    return (
-      <section className={className}>
-        <h2>{p.title}</h2>
-        <div className="gallery">
-          {p.images.map((i: any, n: number) => (
-            <img key={n} src={imageUrl(i.image, ctx.preview)} alt={i.alt} />
-          ))}
-        </div>
-      </section>
-    );
-  if (block.type === 'Button')
-    return (
-      <section className={className}>
-        <a className="cta" href={href(p.href, ctx.theme, ctx.locale)}>
-          {p.label} ↗
-        </a>
-      </section>
-    );
-  if (block.type === 'FAQ')
-    return (
-      <section className={className}>
-        <h2>{p.title}</h2>
-        {p.items.map((i: any, n: number) => (
-          <details key={n}>
-            <summary>
-              {i.question}
-              <span>＋</span>
-            </summary>
-            <p>{i.answer}</p>
-          </details>
+      <ColumnsBlock
+        {...p}
+        left={p.left.map((b: PageBlock) => (
+          <Block key={b.props.id} block={b} {...ctx} />
         ))}
-      </section>
+        right={p.right.map((b: PageBlock) => (
+          <Block key={b.props.id} block={b} {...ctx} />
+        ))}
+      />
     );
-  if (block.type === 'ContactForm')
-    return (
-      <section id="contact" className={`${className} contact-section`}>
-        <div>
-          <div className="eyebrow">LET’S TALK</div>
-          <h2>{p.title}</h2>
-          <p>{p.body}</p>
-        </div>
-        <Contact api={publicBase()} english={en} />
-      </section>
-    );
-  if (block.type === 'ContentList') {
-    const result = await get(
-      `content/${encodeURIComponent(p.model)}?locale=${ctx.locale}&pageSize=${p.limit}`,
-    );
-    return (
-      <section className={className}>
-        <div className="section-top">
-          <div>
-            <div className="eyebrow">SELECTED / COLLECTION</div>
-            <h2>{p.title}</h2>
-          </div>
-          <a className="subtle-link" href={`/${ctx.theme}/${ctx.locale}/content/${p.model}`}>
-            {en ? 'View all' : '查看全部'} ↗
-          </a>
-        </div>
-        <Cards items={result.data} {...ctx} preview={undefined} fields={p} />
-        {!result.data.length && <p>{en ? 'No published content yet.' : '目前尚無已發布內容。'}</p>}
-      </section>
-    );
-  }
-  return null;
+  if (block.type === 'ContentList') return <ContentList p={p} {...ctx} />;
+  const Render = Object.hasOwn(blockRenderers, block.type)
+    ? blockRenderers[block.type as keyof typeof blockRenderers]
+    : null;
+  return Render ? <Render {...p} env={env} /> : null;
+}
+async function ContentList({ p, ...ctx }: { p: any } & Context) {
+  const result = await get(
+    `content/${encodeURIComponent(p.model)}?locale=${ctx.locale}&pageSize=${p.limit}`,
+  );
+  // Listing cards always link to published media (no preview token).
+  return (
+    <ContentListBlock {...p} items={result.data} env={blockEnv({ ...ctx, preview: undefined })} />
+  );
 }
 export function Cards({
   items,
-  fields = { titleField: 'title', summaryField: 'summary', imageField: 'image', linkField: '' },
+  fields,
   ...ctx
-}: { items: ContentDocument[]; fields?: any } & Context) {
-  return (
-    <div className="cards">
-      {items.map((item, i) => {
-        const cover =
-          item.type === 'services'
-            ? item.page?.content.find((block) => block.type === 'Image' && block.props.image)
-            : undefined;
-        const image = item.data[fields.imageField] || cover?.props.image;
-        return (
-          <a
-            className="content-card"
-            key={item.id}
-            href={
-              fields.linkField && item.data[fields.linkField]
-                ? href(String(item.data[fields.linkField]), ctx.theme, ctx.locale)
-                : `/${ctx.theme}/${ctx.locale}/content/${item.type}/${item.id}`
-            }
-          >
-            <div className={`card-visual visual-${i % 3}`}>
-              {image ? (
-                <img
-                  src={imageUrl(String(image), ctx.preview)}
-                  alt={String(cover?.props.alt || item.data[fields.titleField] || '')}
-                />
-              ) : (
-                <div className="object-art">
-                  <i />
-                  <i />
-                  <i />
-                </div>
-              )}
-              <span>{String(i + 1).padStart(2, '0')} / COLLECTION</span>
-              <b>↗</b>
-            </div>
-            <div className="card-title">
-              <h3>{String(item.data[fields.titleField] ?? item.slug)}</h3>
-              <span>↗</span>
-            </div>
-            <p>{String(item.data[fields.summaryField] ?? '')}</p>
-          </a>
-        );
-      })}
-    </div>
-  );
+}: { items: ContentDocument[]; fields?: CardFields } & Context) {
+  return <SharedCards items={items} fields={fields} env={blockEnv(ctx)} />;
 }
 export async function Detail({ entry, ...ctx }: { entry: ContentDocument } & Context) {
   const schema = await get(`schemas/${encodeURIComponent(entry.type)}`);
