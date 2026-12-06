@@ -1589,3 +1589,38 @@ details p {
     padding-bottom: 150px;
   }
 }
+
+/* "Edit this page" for signed-in staff only; rendered client-side after the session check. */
+.staff-edit {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 21;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 30px;
+  background: #314d35;
+  color: #fff;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  box-shadow: 0 5px 30px #25382024;
+}
+.staff-edit:hover,
+.staff-edit:focus-visible {
+  background: #233a27;
+}
+@media (max-width: 1100px) {
+  /* Stack above the centred design switcher instead of overlapping it. */
+  .staff-edit {
+    bottom: 78px;
+  }
+}
+@media print {
+  .staff-edit {
+    display: none;
+  }
+}

@@ -7,7 +7,9 @@ COPY packages ./packages
 COPY apps ./apps
 ARG VITE_API_URL=
 ARG VITE_WEB_URL=/
-ENV VITE_API_URL=$VITE_API_URL VITE_WEB_URL=$VITE_WEB_URL NEXT_TELEMETRY_DISABLED=1
+# The proxy serves the admin under /admin/ (deploy/proxy.conf); its routes and assets live there.
+ARG VITE_ADMIN_BASE=/admin/
+ENV VITE_API_URL=$VITE_API_URL VITE_WEB_URL=$VITE_WEB_URL VITE_ADMIN_BASE=$VITE_ADMIN_BASE NEXT_TELEMETRY_DISABLED=1
 RUN pnpm install --frozen-lockfile && pnpm db:generate && pnpm build
 
 FROM node:24-bookworm-slim AS runtime

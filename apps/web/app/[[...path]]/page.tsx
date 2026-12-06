@@ -12,6 +12,7 @@ import {
   pageDescription,
 } from '../../lib/seo';
 import type { Metadata } from 'next';
+import type { AdminRoute, Locale } from '@silver/contracts';
 export const dynamic = 'force-dynamic';
 type SearchParams = {
   page?: string;
@@ -122,6 +123,15 @@ export default async function Page({
   let body;
   let structuredData: object | null = null;
   let alternatePath: string | null = ctx.rest.length ? '/' + ctx.rest.join('/') : '';
+  // Admin screen for staff's "edit this page" link (IDs are public already).
+  let edit: AdminRoute | undefined;
+  const entryEdit = (entry: { type: string; id: string }): AdminRoute => ({
+    name: 'entry',
+    model: entry.type,
+    id: entry.id,
+    locale: ctx.locale as Locale,
+    ...(entry.type === 'pages' ? { editor: true } : {}),
+  });
   if (ctx.rest[0] === 'content' && ctx.rest[1]) {
     if (ctx.rest[2]) {
       const r = await get(
@@ -130,7 +140,9 @@ export default async function Page({
       if (r.preview) preview = token;
       body = <Detail entry={r.data} {...ctx} preview={preview} />;
       alternatePath = alternateContentPath(r.data, ctx.locale);
+      edit = entryEdit(r.data);
     } else {
+      edit = { name: 'list', model: ctx.rest[1] };
       const [r, schema] = await Promise.all([
         get(
           `content/${encodeURIComponent(ctx.rest[1])}?locale=${ctx.locale}&page=${page}&pageSize=12${filters}`,
@@ -222,6 +234,7 @@ export default async function Page({
     if (r.redirect)
       permanentRedirect(`/${ctx.theme}/${ctx.locale}${r.redirect === '/' ? '' : r.redirect}`);
     alternatePath = alternateContentPath(r.data[0], ctx.locale);
+    edit = entryEdit(r.data[0]);
     structuredData = faqJsonLd(r.data[0].page);
     body = r.data[0].page ? (
       <Pages page={r.data[0].page} {...ctx} preview={preview} />
@@ -234,6 +247,7 @@ export default async function Page({
       {...ctx}
       path={ctx.rest.length ? '/' + ctx.rest.join('/') : ''}
       alternatePath={alternatePath}
+      edit={edit}
       preview={preview}
       previewRejected={
         token !== undefined && !preview && !(ctx.rest[0] === 'content' && !ctx.rest[2])

@@ -1,6 +1,6 @@
 import { Button, Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PublishStatus, SiteTheme } from '@silver/contracts';
 import { localeName, StatusPill } from './status';
 import { dictionary } from './editor-dictionary';
@@ -89,6 +89,9 @@ export function PageEditor({
   const [busy, setBusy] = useState(false);
   const [theme, setThemeState] = useState<SiteTheme>(storedTheme);
   const frame = useSiteFrame(locale);
+  // The editor overlays the form; start at the top even when the page was scrolled (or a deep link
+  // restored a scroll position), otherwise its header and canvas sit above the viewport.
+  useEffect(() => window.scrollTo(0, 0), []);
   const themeState = useMemo(
     () => ({
       theme,

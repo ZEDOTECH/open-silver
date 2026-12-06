@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard,
@@ -21,7 +21,16 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import type { ContentModel, FieldDefinition, Locale } from '@silver/contracts';
+import {
+  ADMIN_SCREENS,
+  adminRouteAllowed,
+  adminRouteModel,
+  type AdminRoute,
+  type AdminScreen,
+  type ContentModel,
+  type FieldDefinition,
+  type Locale,
+} from '@silver/contracts';
 import { API, api, send, setCsrf, allAdminContent } from './api';
 import { WebsiteStructure } from './website-structure';
 import { NavigationManager } from './navigation-manager';
@@ -35,18 +44,32 @@ import { storedTheme } from './canvas';
 import { openPreview, StatusPill, translationStatus, ViewOnSite, liveUrl } from './status';
 import './style.css';
 import { RichInput } from './rich-input';
+import { RouterProvider, routeHref, useRouter } from './router';
 import { AdminBrand } from './brand';
 type User = { id: string; name: string; role: string; email: string };
 function App() {
   const [user, setUser] = useState<User | null>(null),
     [ready, setReady] = useState(false),
-    [screen, setScreen] = useState('dashboard'),
-    [openEntryId, setOpenEntryId] = useState<string | null>(null),
     [models, setModels] = useState<ContentModel[]>([]),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [mobile, setMobile] = useState(false),
     [health, setHealth] = useState('正在檢查連線');
+  const { route, navigate, link } = useRouter();
+  // Message to show once the next route is on screen (e.g. why a page was not opened).
+  const flash = useRef('');
+  const pathKey = routeHref(route).split('?')[0];
+  useEffect(() => {
+    setError(flash.current);
+    flash.current = '';
+    setMobile(false);
+  }, [pathKey]);
+  const allowed = !user || adminRouteAllowed(route, user.role);
+  useEffect(() => {
+    if (allowed) return;
+    flash.current = '你的帳號沒有開啟此頁面的權限，已返回工作概覽。';
+    navigate({ name: 'screen', screen: 'dashboard' }, { replace: true, guard: false });
+  }, [allowed]);
   useEffect(() => {
     const check = () =>
       api('health')
@@ -83,6 +106,7 @@ function App() {
         <AdminBrand /> <span>正在開啟工作室…</span>
       </div>
     );
+  // The URL is left alone while signed out, so signing in returns to the requested page.
   if (!user)
     return (
       <Login
@@ -92,15 +116,22 @@ function App() {
         }}
       />
     );
+  /** Open a screen or a content model's list (or one of its entries). */
   const select = (s: string, id?: string) => {
-    if (s === screen && !id) return;
-    if (!confirmLeave()) return;
-    setOpenEntryId(id ?? null);
-    setScreen(s);
-    setError('');
-    setMobile(false);
+    navigate(
+      (ADMIN_SCREENS as readonly string[]).includes(s)
+        ? { name: 'screen', screen: s as AdminScreen }
+        : id
+          ? { name: 'entry', model: s, id, locale: 'zh-TW' }
+          : { name: 'list', model: s },
+    );
   };
-  const model = models.find((m) => m.key === screen);
+  // Until the fallback effect above runs, a forbidden route renders the dashboard.
+  const shown: AdminRoute = allowed ? route : { name: 'screen', screen: 'dashboard' };
+  const screen = shown.name === 'screen' ? shown.screen : null;
+  const modelKey = adminRouteModel(shown);
+  const model = models.find((m) => m.key === modelKey);
+  const go = (s: AdminScreen) => link({ name: 'screen', screen: s });
   const titles: Record<string, string> = {
     dashboard: '工作概覽',
     models: '內容模型',
@@ -114,15 +145,7 @@ function App() {
   return (
     <div className="app-shell">
       <aside className={'sidebar ' + (mobile ? 'is-open' : '')}>
-        <a
-          className="brand"
-          aria-label="ZEDOTECH Design，返回工作概覽"
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            select('dashboard');
-          }}
-        >
+        <a className="brand" aria-label="ZEDOTECH Design，返回工作概覽" {...go('dashboard')}>
           <AdminBrand />
         </a>
         <div className="workspace">
@@ -134,21 +157,17 @@ function App() {
           <span className="online" />
         </div>
         <div className="nav-caption">工作空間</div>
-        <Nav
-          icon={LayoutDashboard}
-          active={screen === 'dashboard'}
-          onClick={() => select('dashboard')}
-        >
+        <Nav icon={LayoutDashboard} active={screen === 'dashboard'} {...go('dashboard')}>
           工作概覽
         </Nav>
         <Nav
           icon={FileText}
-          active={['pages', 'structure'].includes(screen)}
-          onClick={() => select('structure')}
+          active={screen === 'structure' || modelKey === 'pages'}
+          {...go('structure')}
         >
           網站結構
         </Nav>
-        <Nav icon={Image} active={screen === 'media'} onClick={() => select('media')}>
+        <Nav icon={Image} active={screen === 'media'} {...go('media')}>
           媒體資料庫
         </Nav>
         <div className="nav-caption spaced">
@@ -160,36 +179,45 @@ function App() {
         {models
           .filter((m) => !['pages', 'site', 'navigation'].includes(m.key))
           .map((m) => (
-            <Nav key={m.key} icon={Boxes} active={screen === m.key} onClick={() => select(m.key)}>
+            <Nav
+              key={m.key}
+              icon={Boxes}
+              active={modelKey === m.key}
+              {...link({ name: 'list', model: m.key })}
+            >
               {m.name}
             </Nav>
           ))}
         <div className="nav-caption spaced">網站與團隊</div>
         {user.role !== 'EDITOR' && (
           <>
-            <Nav icon={Inbox} active={screen === 'inquiries'} onClick={() => select('inquiries')}>
+            <Nav icon={Inbox} active={screen === 'inquiries'} {...go('inquiries')}>
               聯絡詢問
             </Nav>
-            <Nav icon={Settings} active={screen === 'site'} onClick={() => select('site')}>
+            <Nav
+              icon={Settings}
+              active={modelKey === 'site'}
+              {...link({ name: 'list', model: 'site' })}
+            >
               網站設定
             </Nav>
-            <Nav icon={Users} active={screen === 'users'} onClick={() => select('users')}>
+            <Nav icon={Users} active={screen === 'users'} {...go('users')}>
               團隊與權限
             </Nav>
           </>
         )}
-        <Nav icon={Menu} active={screen === 'navigation'} onClick={() => select('navigation')}>
+        <Nav icon={Menu} active={screen === 'navigation'} {...go('navigation')}>
           導覽選單
         </Nav>
-        <Nav icon={Users} active={screen === 'account'} onClick={() => select('account')}>
+        <Nav icon={Users} active={screen === 'account'} {...go('account')}>
           我的帳號
         </Nav>
         {user.role === 'BUILDER' && (
           <>
-            <Nav icon={Layers} active={screen === 'models'} onClick={() => select('models')}>
+            <Nav icon={Layers} active={screen === 'models'} {...go('models')}>
               內容模型
             </Nav>
-            <Nav icon={FileText} active={screen === 'audit'} onClick={() => select('audit')}>
+            <Nav icon={FileText} active={screen === 'audit'} {...go('audit')}>
               操作紀錄
             </Nav>
           </>
@@ -213,6 +241,8 @@ function App() {
               if (!confirmLeave()) return;
               try {
                 await api('admin/logout', send('POST'));
+                // The next person to sign in starts from the overview.
+                navigate({ name: 'screen', screen: 'dashboard' }, { replace: true, guard: false });
                 setUser(null);
                 setCsrf('');
               } catch (e) {
@@ -234,7 +264,8 @@ function App() {
             <Menu />
           </button>
           <div className="breadcrumb">
-            工作空間 <ChevronRight size={13} /> <strong>{model?.name ?? titles[screen]}</strong>
+            工作空間 <ChevronRight size={13} />{' '}
+            <strong>{model?.name ?? (screen ? titles[screen] : '找不到頁面')}</strong>
           </div>
           <div className="top-actions">
             <span className="status-dot" />
@@ -282,16 +313,25 @@ function App() {
             <Inquiries report={report} />
           ) : screen === 'audit' ? (
             <Audit report={report} />
-          ) : model ? (
+          ) : model && (shown.name === 'list' || shown.name === 'entry') ? (
             <Contents
-              key={`${model.key}:${openEntryId ?? ''}`}
-              initialId={openEntryId}
+              key={model.key}
+              route={shown}
               model={model}
               models={models}
               report={report}
               notify={notify}
             />
-          ) : null}
+          ) : (
+            <NotFound
+              title={modelKey ? '找不到此內容類型' : '找不到這個頁面'}
+              text={
+                modelKey
+                  ? `內容模型「${modelKey}」不存在或已被移除。`
+                  : '網址可能有誤，或頁面已經移動。'
+              }
+            />
+          )}
         </div>
         <footer className="app-footer">
           SILVER CONTENT PLATFORM <span>內容自在管理，設計自由發生。</span>
@@ -300,13 +340,33 @@ function App() {
     </div>
   );
 }
-function Nav({ icon: Icon, active, onClick, children }: any) {
+function Nav({ icon: Icon, active, href, onClick, children }: any) {
   return (
-    <button className={'nav-item ' + (active ? 'active' : '')} onClick={onClick}>
+    <a
+      className={'nav-item ' + (active ? 'active' : '')}
+      href={href}
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+    >
       <Icon size={17} />
       <span>{children}</span>
       {active && <span className="nav-active-dot" />}
-    </button>
+    </a>
+  );
+}
+/** Fallback for unknown addresses, models and entries. */
+function NotFound({ title, text, back }: { title: string; text: string; back?: AdminRoute }) {
+  const { link } = useRouter();
+  const target = back ?? { name: 'screen', screen: 'dashboard' };
+  return (
+    <section className="panel">
+      <Empty title={title} text={text} />
+      <p style={{ textAlign: 'center', paddingBottom: 24 }}>
+        <a className="text-link" {...link(target)}>
+          {back ? '← 返回列表' : '← 返回工作概覽'}
+        </a>
+      </p>
+    </section>
   );
 }
 function Login({ onLogin }: { onLogin: (u: User) => Promise<void> }) {
@@ -588,29 +648,57 @@ function Empty({ title, text }: any) {
     </div>
   );
 }
-function Contents({ model, models, report, notify, initialId }: any) {
+type ListRoute = Extract<AdminRoute, { name: 'list' }>;
+type EntryRoute = Extract<AdminRoute, { name: 'entry' }>;
+/**
+ * Entry list and entry form of one model. Which one is shown, the open entry, its language and
+ * the page editor all follow the URL (`route`); list search/page/archive view live in the URL too.
+ */
+function Contents({
+  model,
+  models,
+  report,
+  notify,
+  route,
+}: {
+  model: any;
+  models: ContentModel[];
+  report: (e: unknown) => void;
+  notify: (s: string) => void;
+  route: ListRoute | EntryRoute;
+}) {
+  const { navigate, link } = useRouter();
   const [entries, setEntries] = useState<any[]>([]),
     [current, setCurrent] = useState<any>(null),
-    [locale, setLocale] = useState<Locale>('zh-TW'),
-    [search, setSearch] = useState(''),
-    [pageNumber, setPageNumber] = useState(1),
+    [locale, setLocale] = useState<Locale>(route.name === 'entry' ? route.locale : 'zh-TW'),
     [total, setTotal] = useState(0),
     [baseline, setBaseline] = useState(''),
     [history, setHistory] = useState<any[] | null>(null),
-    [showArchived, setShowArchived] = useState(false),
     [form, setForm] = useState<any>(null),
-    [editor, setEditor] = useState(false),
+    [missing, setMissing] = useState(''),
     [busy, setBusy] = useState(false),
     [media, setMedia] = useState<any[]>([]),
     [relations, setRelations] = useState<Record<string, any[]>>({});
   const dirty = useUnsaved(form, baseline);
+  const entryRoute = route.name === 'entry' ? route : null;
+  // The list keeps its search/page while an entry is open, so "back to list" returns to it.
+  const lastList = useRef<ListRoute>({ name: 'list', model: model.key });
+  if (route.name === 'list') lastList.current = route;
+  const listRoute = lastList.current;
+  const search = listRoute.search ?? '',
+    pageNumber = listRoute.page ?? 1,
+    showArchived = !!listRoute.archived;
+  const changeList = (patch: Partial<ListRoute>, replace = false) =>
+    navigate({ ...listRoute, ...patch }, { replace });
+  /** Entry and language whose form is loaded (null while none). */
+  const loaded = useRef<{ id: string | null; locale: Locale } | null>(null);
   async function load() {
     const r = await api(
       `admin/content/${model.key}?page=${pageNumber}&search=${encodeURIComponent(search)}&archived=${showArchived}`,
     );
     setEntries(r.data);
     setTotal(r.meta.total);
-    if (!r.data.length && pageNumber > 1) setPageNumber(pageNumber - 1);
+    if (!r.data.length && pageNumber > 1 && !entryRoute) changeList({ page: pageNumber - 1 }, true);
     return r.data;
   }
   async function movePage(id: string, direction: number) {
@@ -636,11 +724,43 @@ function Contents({ model, models, report, notify, initialId }: any) {
   useEffect(() => {
     load().catch(report);
   }, [model, pageNumber, search, showArchived]);
+  // Follow the URL: open the requested entry/language, or go back to the list.
+  const entryId = entryRoute ? entryRoute.id : undefined,
+    entryLocale = entryRoute?.locale;
   useEffect(() => {
-    if (initialId)
-      api(`admin/content/${model.key}/${initialId}`)
-        .then((r) => open(r.data))
-        .catch(report);
+    if (!entryRoute) {
+      loaded.current = null;
+      setForm(null);
+      setBaseline(''); // no form, nothing unsaved
+      setCurrent(null);
+      setHistory(null);
+      setMissing('');
+      return;
+    }
+    const want = { id: entryRoute.id, locale: entryRoute.locale };
+    const have = loaded.current;
+    if (have && have.id === want.id && have.locale === want.locale) return;
+    setMissing('');
+    // Same entry in another language (or a new entry): no request needed.
+    if (have && have.id === want.id) return open(current, want.locale);
+    if (want.id === null) return open(null, want.locale);
+    let cancelled = false;
+    loaded.current = null;
+    setForm(null);
+    setBaseline('');
+    setCurrent(null);
+    api(`admin/content/${model.key}/${encodeURIComponent(want.id)}`)
+      .then((r) => {
+        if (!cancelled) open(r.data, want.locale);
+      })
+      .catch((e) => {
+        if (!cancelled) setMissing((e as Error).message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entryId, entryLocale]);
+  useEffect(() => {
     api('admin/media?pageSize=100')
       .then((r) => setMedia(r.data))
       .catch(report);
@@ -650,8 +770,10 @@ function Contents({ model, models, report, notify, initialId }: any) {
           .then((rows) => setRelations((old) => ({ ...old, [f.target]: rows })))
           .catch(report);
   }, [model]);
+  /** Show an entry (null: a new one) in a language; only called for the entry in the URL. */
   function open(entry: any, l: Locale = locale) {
     const t = entry?.translations?.find((t: any) => t.locale === l);
+    loaded.current = { id: entry?.id ?? null, locale: l };
     setCurrent(entry ?? { id: null });
     setLocale(l);
     const next = {
@@ -675,6 +797,14 @@ function Contents({ model, models, report, notify, initialId }: any) {
       await load();
       const entry = (await api(`admin/content/${model.key}/${r.data.entryId}`)).data;
       setCurrent(entry);
+      if (!current.id) {
+        // A new entry got its ID: give it its own URL (the user stays on the same form).
+        loaded.current = { id: entry.id, locale };
+        navigate(
+          { name: 'entry', model: model.key, id: entry.id, locale, editor: entryRoute?.editor },
+          { replace: true, guard: false },
+        );
+      }
       const next = {
         slug: r.data.slug,
         data: r.data.draft.data,
@@ -730,6 +860,36 @@ function Contents({ model, models, report, notify, initialId }: any) {
   }
   const translation = current?.translations?.find((t: any) => t.locale === locale);
   const status = current?.id ? translationStatus(current, locale) : null;
+  const hasEditor = model.key === 'pages' || model.key === 'services';
+  const editorBlocked =
+    model.key === 'services' && !form?.page && (form?.data.body?.length ?? 0) > 10000;
+  const editor = !!(form && entryRoute?.editor && hasEditor && !editorBlocked);
+  function openEditor() {
+    if (!entryRoute) return;
+    // Marked so closing it can step back instead of stacking another history entry.
+    navigate({ ...entryRoute, editor: true }, { state: { editorFromForm: true } });
+  }
+  function closeEditor() {
+    if (!entryRoute) return;
+    if ((window.history.state as any)?.editorFromForm) window.history.back();
+    else navigate({ ...entryRoute, editor: false }, { replace: true });
+  }
+  if (entryRoute && missing)
+    return (
+      <NotFound
+        title="找不到此內容"
+        text={`這筆內容可能已被刪除，或網址有誤。（${missing}）`}
+        back={listRoute}
+      />
+    );
+  if (entryRoute && !form)
+    return (
+      <section className="panel">
+        <p className="muted" style={{ padding: 24 }}>
+          正在載入內容…
+        </p>
+      </section>
+    );
   if (form)
     return (
       <>
@@ -742,16 +902,9 @@ function Contents({ model, models, report, notify, initialId }: any) {
               : '草稿與線上版本分開保存，準備好後再發布。'
           }
         >
-          <button
-            className="button secondary"
-            onClick={() => {
-              if (!confirmLeave()) return;
-              setForm(null);
-              setCurrent(null);
-            }}
-          >
+          <a className="button secondary" {...link(listRoute)}>
             ← 返回列表
-          </button>
+          </a>
         </Heading>
         <div className="editing-layout">
           <fieldset className="panel form-panel" disabled={busy}>
@@ -761,7 +914,8 @@ function Contents({ model, models, report, notify, initialId }: any) {
                   key={l}
                   className={locale === l ? 'selected' : ''}
                   onClick={() => {
-                    if (l !== locale && confirmLeave()) open(current, l);
+                    if (l !== locale && entryRoute)
+                      navigate({ ...entryRoute, locale: l, editor: false }, { replace: true });
                   }}
                 >
                   {l === 'zh-TW' ? '繁體中文' : 'English'}
@@ -815,13 +969,7 @@ function Contents({ model, models, report, notify, initialId }: any) {
                       <p>原有服務說明超過單一區塊上限，請先縮短至 10,000 字元以內再開啟編輯器。</p>
                     )}
                 </div>
-                <button
-                  className="button"
-                  disabled={
-                    model.key === 'services' && !form.page && (form.data.body?.length ?? 0) > 10000
-                  }
-                  onClick={() => setEditor(true)}
-                >
+                <button className="button" disabled={editorBlocked} onClick={openEditor}>
                   開啟頁面編輯器
                 </button>
               </div>
@@ -945,7 +1093,7 @@ function Contents({ model, models, report, notify, initialId }: any) {
             dirty={dirty}
             liveUrl={(theme) => liveUrl(model.key, current, locale, theme)}
             onChange={(page) => setForm((old: any) => ({ ...old, page }))}
-            onClose={() => setEditor(false)}
+            onClose={closeEditor}
             onSave={async (page) => {
               await save(page);
             }}
@@ -1014,7 +1162,7 @@ function Contents({ model, models, report, notify, initialId }: any) {
         <button
           className="button"
           disabled={model.singleton && entries.length > 0}
-          onClick={() => open(null)}
+          onClick={() => navigate({ name: 'entry', model: model.key, id: null, locale })}
         >
           <Plus size={17} />
           新增內容
@@ -1027,10 +1175,7 @@ function Contents({ model, models, report, notify, initialId }: any) {
           </strong>
           <button
             className="text-link"
-            onClick={() => {
-              setShowArchived(!showArchived);
-              setPageNumber(1);
-            }}
+            onClick={() => changeList({ archived: !showArchived || undefined, page: undefined })}
           >
             {showArchived ? '返回使用中內容' : '檢視已封存'}
           </button>
@@ -1040,10 +1185,9 @@ function Contents({ model, models, report, notify, initialId }: any) {
               aria-label="搜尋內容"
               placeholder="搜尋內容…"
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPageNumber(1);
-              }}
+              onChange={(e) =>
+                changeList({ search: e.target.value || undefined, page: undefined }, true)
+              }
             />
           </div>
         </div>
@@ -1105,7 +1249,13 @@ function Contents({ model, models, report, notify, initialId }: any) {
                     </td>
                   )}
                   <td>
-                    <button className="row-title" disabled={e.archived} onClick={() => open(e)}>
+                    <button
+                      className="row-title"
+                      disabled={e.archived}
+                      onClick={() =>
+                        navigate({ name: 'entry', model: model.key, id: e.id, locale })
+                      }
+                    >
                       <FileText size={18} />
                       {e.translations[0]?.draft.data.title ?? e.translations[0]?.slug ?? '未命名'}
                     </button>
@@ -1132,7 +1282,13 @@ function Contents({ model, models, report, notify, initialId }: any) {
                   </td>
                   <td>{new Date(e.createdAt).toLocaleDateString('zh-TW')}</td>
                   <td>
-                    <button className="text-link" disabled={e.archived} onClick={() => open(e)}>
+                    <button
+                      className="text-link"
+                      disabled={e.archived}
+                      onClick={() =>
+                        navigate({ name: 'entry', model: model.key, id: e.id, locale })
+                      }
+                    >
                       編輯
                     </button>
                     {e.archived ? (
@@ -1179,7 +1335,12 @@ function Contents({ model, models, report, notify, initialId }: any) {
           <Empty title="準備你的第一筆內容" text="點選「新增內容」，開始整理品牌資訊。" />
         )}
       </section>
-      <Pagination page={pageNumber} total={total} onChange={setPageNumber} busy={busy} />
+      <Pagination
+        page={pageNumber}
+        total={total}
+        onChange={(page: number) => changeList({ page: page > 1 ? page : undefined })}
+        busy={busy}
+      />
     </>
   );
 }
@@ -1889,4 +2050,8 @@ function Audit({ report }: any) {
     </>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <RouterProvider>
+    <App />
+  </RouterProvider>,
+);

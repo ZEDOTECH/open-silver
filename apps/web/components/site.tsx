@@ -1,4 +1,4 @@
-import type { ContentDocument, PageBlock, PageDocument } from '@silver/contracts';
+import type { AdminRoute, ContentDocument, PageBlock, PageDocument } from '@silver/contracts';
 import {
   blockRenderers,
   Cards as SharedCards,
@@ -10,8 +10,9 @@ import {
   type BlockEnv,
   type CardFields,
 } from '@silver/blocks';
-import { get, href, publicBase } from '../lib/api';
+import { adminBase, get, href, publicBase } from '../lib/api';
 import { Contact } from './contact';
+import { EditThisPage } from './edit-this-page';
 import { SiteNavigation } from './site-navigation';
 import { loadNavigation } from '../lib/navigation';
 import { themes } from '../lib/themes';
@@ -31,10 +32,13 @@ export async function Shell({
   previewRejected,
   path = '',
   alternatePath,
+  edit,
 }: {
   children: React.ReactNode;
   /** A preview token was given but does not unlock this page (expired, invalid or another page). */
   previewRejected?: boolean;
+  /** Admin screen that edits what this page shows (for signed-in staff only). */
+  edit?: AdminRoute;
 } & Context) {
   const [site, nav] = await Promise.all([get(`site?locale=${locale}`), loadNavigation(locale)]);
   const data = site.data?.data ?? {};
@@ -77,6 +81,14 @@ export async function Shell({
           </a>
         ))}
       </nav>
+      {edit && (
+        <EditThisPage
+          adminUrl={adminBase()}
+          api={publicBase()}
+          target={edit}
+          english={locale === 'en'}
+        />
+      )}
     </div>
   );
 }

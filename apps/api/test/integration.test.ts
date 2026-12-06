@@ -296,6 +296,64 @@ test(
           );
         },
       );
+      await t.test(
+        'sign-in sets a readable editor hint cookie; sign-out and stale sessions clear it',
+        async () => {
+          const signIn = await request(
+            'admin/login',
+            'POST',
+            { email: 'builder@test.example', password: 'correct-password-123' },
+            false,
+          );
+          assert.equal(signIn.status, 201);
+          const set = signIn.headers.getSetCookie();
+          const session = set.find((c) => c.startsWith('silver_session='))!;
+          const hint = set.find((c) => c.startsWith('silver_editor='))!;
+          assert.ok(session && hint);
+          // The hint is readable by the public site's script but carries no secret.
+          assert.match(hint, /^silver_editor=1;/);
+          assert.doesNotMatch(hint, /HttpOnly/i);
+          assert.match(session, /HttpOnly/i);
+          // Same lifetime, path and SameSite as the session.
+          for (const c of [session, hint]) {
+            assert.match(c, /(?:^|;\s*)Max-Age=2592000(?:;|$)/i);
+            assert.match(c, /(?:^|;\s*)Path=\/(?:;|$)/i);
+            assert.match(c, /(?:^|;\s*)SameSite=Lax(?:;|$)/i);
+          }
+          const sessionCookie = session.split(';')[0];
+          // The public site verifies the hint with a credentialed GET from its own origin.
+          const me = await request('admin/me', 'GET', undefined, false, {
+            Origin: 'http://localhost:3000',
+            Cookie: sessionCookie + '; silver_editor=1',
+          });
+          assert.equal(me.status, 200);
+          assert.equal(me.headers.get('access-control-allow-origin'), 'http://localhost:3000');
+          assert.equal(me.headers.get('access-control-allow-credentials'), 'true');
+          assert.deepEqual(me.headers.getSetCookie(), []);
+          const signOut = await request('admin/logout', 'POST', undefined, false, {
+            Cookie: sessionCookie,
+            'X-CSRF-Token': signIn.data.data.csrf,
+          });
+          assert.equal(signOut.status, 201);
+          const cleared = signOut.headers.getSetCookie();
+          for (const name of ['silver_session', 'silver_editor']) {
+            const c = cleared.find((value) => value.startsWith(name + '='));
+            assert.ok(c, name + ' is cleared');
+            assert.match(c!, /Expires=Thu, 01 Jan 1970/i);
+            assert.match(c!, /(?:^|;\s*)Path=\/(?:;|$)/i);
+          }
+          // A signed-out (or expired) session asking "who am I" also drops the stale cookies.
+          const stale = await request('admin/me', 'GET', undefined, false, {
+            Cookie: sessionCookie + '; silver_editor=1',
+          });
+          assert.equal(stale.status, 401);
+          assert.ok(
+            stale.headers
+              .getSetCookie()
+              .some((c) => c.startsWith('silver_editor=;') && /Expires=Thu, 01 Jan 1970/i.test(c)),
+          );
+        },
+      );
       await t.test('case-insensitive routing cannot bypass authentication', async () => {
         assert.equal((await request('ADMIN/models', 'GET', undefined, false)).status, 401);
         assert.equal((await request('ADMIN/media', 'GET', undefined, false)).status, 401);

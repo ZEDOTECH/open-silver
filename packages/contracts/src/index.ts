@@ -149,3 +149,4 @@ type MissingBlockFields = {
 export const BLOCK_FIELDS_COMPLETE: [MissingBlockFields] extends [never] ? true : never = true;
 export type BlockFieldsOf<K extends BlockType> = (typeof BLOCK_FIELDS)[K][number];
 export * from './routes';
+export * from './admin-routes';

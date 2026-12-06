@@ -26,6 +26,7 @@ import { Database } from './database';
 import { listAudit } from './audit';
 import {
   Security,
+  clearSessionCookies,
   hashToken,
   passwordHash,
   passwordMatches,
@@ -109,7 +110,7 @@ export class ApiController {
   ) {
     await this.security.user(req);
     await this.db.session.deleteMany({ where: { id: hashToken(req.cookies.silver_session) } });
-    res.clearCookie('silver_session', { path: '/' });
+    clearSessionCookies(res);
     return { data: { ok: true } };
   }
   @Get('admin/models') async models() {

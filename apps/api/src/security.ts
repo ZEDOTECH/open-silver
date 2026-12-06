@@ -11,6 +11,22 @@ import type { Request, Response } from 'express';
 import { Inject } from '@nestjs/common';
 export const hashToken = (v: string) => createHash('sha256').update(v).digest('hex');
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+/**
+ * Readable, non-secret hint that this browser has signed in to the admin. The public site only
+ * checks the session (and shows its "edit this page" button) when it is present, so ordinary
+ * visitors never cause an API call. It grants nothing by itself.
+ */
+export const EDITOR_HINT_COOKIE = 'silver_editor';
+const sessionCookie = () => ({
+  secure: settings.secure,
+  sameSite: 'lax' as const,
+  path: '/',
+});
+/** Forget the session and the hint cookie in this browser. */
+export function clearSessionCookies(res: Response) {
+  res.clearCookie('silver_session', { ...sessionCookie(), httpOnly: true });
+  res.clearCookie(EDITOR_HINT_COOKIE, sessionCookie());
+}
 /** Draft preview links stay valid for 30 minutes (mirrors PREVIEW_TTL_SECONDS in @silver/contracts). */
 export const PREVIEW_TTL_SECONDS = 30 * 60;
 export function passwordHash(password: string) {
@@ -78,12 +94,11 @@ export class Security {
       },
     });
     res.cookie('silver_session', token, {
+      ...sessionCookie(),
       httpOnly: true,
-      secure: settings.secure,
-      sameSite: 'lax',
-      path: '/',
       maxAge: SESSION_DURATION_MS,
     });
+    res.cookie(EDITOR_HINT_COOKIE, '1', { ...sessionCookie(), maxAge: SESSION_DURATION_MS });
     return { data: { id: user.id, name: user.name, email: user.email, role: user.role, csrf } };
   }
   signPreview(entryId: string, locale: string) {

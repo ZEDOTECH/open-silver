@@ -2,6 +2,8 @@ import type { ContentDocument, ApiResponse } from '@silver/contracts';
 import { notFound } from 'next/navigation';
 export const base = () => process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 export const publicBase = () => process.env.PUBLIC_API_URL ?? 'http://localhost:4000';
+/** Admin (content studio) base URL for staff "edit this page" links. */
+export const adminBase = () => process.env.PUBLIC_ADMIN_URL ?? 'http://localhost:5173';
 export async function get<T = any>(path: string): Promise<T> {
   const r = await fetch(base() + '/api/v1/' + path, { cache: 'no-store' });
   if (r.status === 404) notFound();

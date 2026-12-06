@@ -25,7 +25,16 @@ export default async function Preview({
   if (path !== null) redirect(sitePath(theme, r.data.locale, path, token));
   const ctx = { theme, locale: r.data.locale, preview: token };
   return (
-    <Shell {...ctx} alternatePath={null}>
+    <Shell
+      {...ctx}
+      alternatePath={null}
+      edit={
+        // Menu links are managed on their own screen rather than an entry form.
+        r.data.type === 'navigation'
+          ? { name: 'screen', screen: 'navigation' }
+          : { name: 'entry', model: r.data.type, id: r.data.id, locale: r.data.locale }
+      }
+    >
       {r.data.type !== 'services' && r.data.page ? (
         <Pages page={r.data.page} {...ctx} />
       ) : (

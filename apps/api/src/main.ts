@@ -9,6 +9,7 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -18,7 +19,7 @@ import { json } from 'express';
 import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { Database } from './database';
-import { Security } from './security';
+import { Security, EDITOR_HINT_COOKIE, clearSessionCookies } from './security';
 import { ContentService } from './content.service';
 import { ApiController } from './api.controller';
 import { settings, validateEnvironment } from './config';
@@ -34,7 +35,18 @@ class AdminGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest();
     const path = req.path.toLowerCase().replace(/\/+$/, '');
     if (path.startsWith('/api/v1/admin/') && path !== '/api/v1/admin/login')
-      await this.security.user(req);
+      try {
+        await this.security.user(req);
+      } catch (error) {
+        // Expired or revoked session: drop the stale cookies (including the public site's
+        // "signed in" hint) so the browser stops presenting them.
+        if (
+          error instanceof UnauthorizedException &&
+          (req.cookies?.silver_session || req.cookies?.[EDITOR_HINT_COOKIE])
+        )
+          clearSessionCookies(ctx.switchToHttp().getResponse());
+        throw error;
+      }
     return true;
   }
 }
