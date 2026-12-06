@@ -15,7 +15,7 @@ Base URL：`https://your-company.example.com/api/v1`。Scalar：`/api/docs`；Op
 | `GET /content/{type}?locale=zh-TW&page=1&pageSize=12` | 已發布列表；page 預設 1，pageSize 預設 20／上限 100 |
 | `GET /content/{type}/{id}?locale=zh-TW` | 穩定 ID 的詳情，缺少語言或下架時為 404；可帶 `preview`（見「草稿預覽」） |
 | `GET /schemas` | 可用模型與公開欄位目錄 |
-| `GET /schemas/{type}` | 模型公開欄位、版本、中英文名稱及單筆設定 |
+| `GET /schemas/{type}` | 模型公開欄位、版本、中英文名稱及單筆設定（欄位的 `help` 填寫說明不會出現在公開回應） |
 | `GET /media/{id}` | 已發布內容引用的圖片或附件，未授權為 404 |
 | `POST /inquiries` | 提交聯絡詢問，沒有公開收件讀取介面 |
 
