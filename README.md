@@ -1,5 +1,7 @@
 # Silver · 企業內容工作室
 
+[![CI](https://github.com/ZEDOTECH/open-silver/actions/workflows/ci.yml/badge.svg)](https://github.com/ZEDOTECH/open-silver/actions/workflows/ci.yml)
+
 獨立部署的企業 Headless CMS：線上動態建模、多語發布、品牌元件頁面編輯與 API 驅動前台。
 
 ## 專案
