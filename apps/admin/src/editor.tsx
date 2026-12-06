@@ -69,6 +69,7 @@ export function PageEditor({
   onSave,
   onPreview,
   onPublish,
+  onEditLayout,
 }: {
   locale: string;
   value: any;
@@ -84,6 +85,8 @@ export function PageEditor({
   onSave: (v: any) => Promise<void>;
   onPreview: (v: any, theme: SiteTheme) => Promise<void>;
   onPublish: (v: any) => Promise<void>;
+  /** Leave for the shared header/footer screen (asks first when there are unsaved edits). */
+  onEditLayout: () => void;
 }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -104,7 +107,10 @@ export function PageEditor({
     }),
     [theme],
   );
-  const canvas = useMemo(() => ({ theme, locale, ...frame }), [theme, locale, frame]);
+  const canvas = useMemo(
+    () => ({ theme, locale, ...frame, editLayout: onEditLayout }),
+    [theme, locale, frame, onEditLayout],
+  );
   async function run(task: () => Promise<string | null>) {
     if (busy) return;
     setBusy(true);
@@ -158,7 +164,10 @@ export function PageEditor({
         <div className="editor-overlay">
           <div className="editor-bar">
             <button onClick={onClose}>← 返回內容</button>
-            <span>頁面編輯器 · {localeName(locale)} · 拖拉品牌元件，自由組合內容</span>
+            <span>
+              頁面編輯器 · {localeName(locale)} ·
+              中間區域是這一頁的內容；虛線框住的頁首與頁尾為全站共用，請在「頁首與頁尾」修改
+            </span>
             {message && (
               <strong
                 role={message.error ? 'alert' : 'status'}

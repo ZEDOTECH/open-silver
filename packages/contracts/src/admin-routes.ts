@@ -3,8 +3,8 @@
  * link. Framework-agnostic: plain strings only.
  *
  * Paths are relative to the admin base (`/` in development, `/admin/` behind the Docker proxy):
- * - `/` dashboard; `/structure`, `/media`, `/navigation`, `/inquiries`, `/users`, `/account`,
- *   `/models`, `/audit` — the other screens
+ * - `/` dashboard; `/structure`, `/layout` (shared header and footer), `/media`, `/navigation`,
+ *   `/inquiries`, `/users`, `/account`, `/models`, `/audit` — the other screens
  * - `/content/{model}` — entry list (`?search=…&page=2&archived=1`); `/site` for the site settings
  * - `/content/{model}/new` and `/content/{model}/{id}` — entry form (`?locale=zh-TW|en`, plus
  *   `&editor=1` while the page editor is open)
@@ -14,6 +14,7 @@ import type { Locale, Role } from './index';
 export const ADMIN_SCREENS = [
   'dashboard',
   'structure',
+  'layout',
   'media',
   'navigation',
   'inquiries',
@@ -138,6 +139,7 @@ export function adminRouteAllowed(route: AdminRoute, role: Role | string): boole
   if (route.name === 'screen') {
     if (route.screen === 'models' || route.screen === 'audit') return role === 'BUILDER';
     if (route.screen === 'users' || route.screen === 'inquiries') return role !== 'EDITOR';
+    // `layout` edits the site settings; EDITOR may open it read-only (the API refuses the writes).
     return true;
   }
   if (adminRouteModel(route) === 'site') return role !== 'EDITOR';

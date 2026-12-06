@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard,
@@ -20,6 +20,7 @@ import {
   Globe,
   Menu,
   X,
+  LayoutTemplate,
 } from 'lucide-react';
 import {
   ADMIN_SCREENS,
@@ -33,6 +34,8 @@ import {
 } from '@silver/contracts';
 import { API, api, send, setCsrf, allAdminContent } from './api';
 import { WebsiteStructure } from './website-structure';
+import { LayoutEditor } from './layout-editor';
+import { FrontendPagesNav, Nav, pagesChanged } from './sidebar-nav';
 import { NavigationManager } from './navigation-manager';
 import { MediaManager } from './media-manager';
 import { Account } from './account';
@@ -142,7 +145,9 @@ function App() {
     users: '團隊與權限',
     inquiries: '聯絡詢問',
     audit: '操作紀錄',
-    structure: '網站結構',
+    structure: '所有頁面與網址',
+    layout: '頁首與頁尾',
+    navigation: '導覽選單',
     account: '我的帳號',
   };
   return (
@@ -163,16 +168,10 @@ function App() {
         <Nav icon={LayoutDashboard} active={screen === 'dashboard'} {...go('dashboard')}>
           工作概覽
         </Nav>
-        <Nav
-          icon={FileText}
-          active={screen === 'structure' || modelKey === 'pages'}
-          {...go('structure')}
-        >
-          網站結構
-        </Nav>
         <Nav icon={Image} active={screen === 'media'} {...go('media')}>
           媒體資料庫
         </Nav>
+        <FrontendPagesNav />
         <div className="nav-caption spaced">
           內容管理{' '}
           <span>
@@ -209,9 +208,6 @@ function App() {
             </Nav>
           </>
         )}
-        <Nav icon={Menu} active={screen === 'navigation'} {...go('navigation')}>
-          導覽選單
-        </Nav>
         <Nav icon={Users} active={screen === 'account'} {...go('account')}>
           我的帳號
         </Nav>
@@ -267,7 +263,13 @@ function App() {
             <Menu />
           </button>
           <div className="breadcrumb">
-            工作空間 <ChevronRight size={13} />{' '}
+            {screen === 'layout' ||
+            screen === 'navigation' ||
+            screen === 'structure' ||
+            modelKey === 'pages'
+              ? '前台頁面'
+              : '工作空間'}{' '}
+            <ChevronRight size={13} />{' '}
             <strong>{model?.name ?? (screen ? titles[screen] : '找不到頁面')}</strong>
           </div>
           <div className="top-actions">
@@ -302,6 +304,8 @@ function App() {
             <Dashboard models={models} user={user} select={select} report={report} />
           ) : screen === 'structure' ? (
             <WebsiteStructure select={select} report={report} />
+          ) : screen === 'layout' ? (
+            <LayoutEditor user={user} report={report} notify={notify} />
           ) : screen === 'navigation' ? (
             <NavigationManager report={report} notify={notify} />
           ) : screen === 'account' ? (
@@ -341,20 +345,6 @@ function App() {
         </footer>
       </main>
     </div>
-  );
-}
-function Nav({ icon: Icon, active, href, onClick, children }: any) {
-  return (
-    <a
-      className={'nav-item ' + (active ? 'active' : '')}
-      href={href}
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-    >
-      <Icon size={17} />
-      <span>{children}</span>
-      {active && <span className="nav-active-dot" />}
-    </a>
   );
 }
 /** Fallback for unknown addresses, models and entries. */
@@ -701,6 +691,8 @@ function Contents({
     );
     setEntries(r.data);
     setTotal(r.meta.total);
+    // Keep the sidebar's page list in step (titles, order, new and archived pages).
+    if (model.key === 'pages') pagesChanged();
     if (!r.data.length && pageNumber > 1 && !entryRoute) changeList({ page: pageNumber - 1 }, true);
     return r.data;
   }
@@ -874,6 +866,7 @@ function Contents({
     // Marked so closing it can step back instead of stacking another history entry.
     navigate({ ...entryRoute, editor: true }, { state: { editorFromForm: true } });
   }
+  const editLayout = useCallback(() => navigate({ name: 'screen', screen: 'layout' }), [navigate]);
   function closeEditor() {
     if (!entryRoute) return;
     if ((window.history.state as any)?.editorFromForm) window.history.back();
@@ -911,6 +904,18 @@ function Contents({
             ← 返回列表
           </a>
         </Heading>
+        {model.key === 'site' && (
+          <div className="guide-callout">
+            <LayoutTemplate size={20} />
+            <p>
+              <strong>想看著畫面調整頁首與頁尾？</strong>
+              網站標誌、名稱、頁尾文字與外觀切換列，也可以在「頁首與頁尾」邊看即時預覽邊修改；這裡保留完整欄位（SEO、預設外觀等）。
+            </p>
+            <a className="button secondary" {...link({ name: 'screen', screen: 'layout' })}>
+              前往頁首與頁尾
+            </a>
+          </div>
+        )}
         <div className="editing-layout">
           <fieldset className="panel form-panel" disabled={busy}>
             <div className="tabs">
@@ -966,7 +971,7 @@ function Contents({
                   <p>
                     {model.key === 'services'
                       ? '拖拉元件編輯服務內容；首次開啟會帶入原有說明。第一張圖片／封面也會顯示於服務列表。'
-                      : '拖拉品牌元件，組合屬於你的頁面。'}
+                      : '拖拉品牌元件，組合這一頁的內容；頁首與頁尾為全站共用，請到「頁首與頁尾」修改。'}
                   </p>
                   {model.key === 'services' &&
                     !form.page &&
@@ -1106,6 +1111,7 @@ function Contents({
             onPublish={async (page) => {
               await changePublication(false, page);
             }}
+            onEditLayout={editLayout}
           />
         )}
         {history && (

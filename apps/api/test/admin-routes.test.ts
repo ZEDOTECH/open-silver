@@ -15,6 +15,8 @@ test('admin screens map to short paths under the base', () => {
   assert.deepEqual(parseAdminRoute('/audit/'), { name: 'screen', screen: 'audit' });
   assert.equal(formatAdminRoute({ name: 'screen', screen: 'dashboard' }), '/');
   assert.equal(formatAdminRoute({ name: 'screen', screen: 'structure' }), '/structure');
+  assert.deepEqual(parseAdminRoute('/layout'), { name: 'screen', screen: 'layout' });
+  assert.equal(formatAdminRoute({ name: 'screen', screen: 'layout' }, '/admin/'), '/admin/layout');
   // Production serves the admin under /admin/.
   assert.deepEqual(parseAdminRoute('/admin/', '/admin/'), { name: 'screen', screen: 'dashboard' });
   assert.deepEqual(parseAdminRoute('/admin', '/admin/'), { name: 'screen', screen: 'dashboard' });
@@ -103,6 +105,7 @@ test('every route survives a format/parse round trip', () => {
   const routes: AdminRoute[] = [
     { name: 'screen', screen: 'dashboard' },
     { name: 'screen', screen: 'navigation' },
+    { name: 'screen', screen: 'layout' },
     { name: 'list', model: 'site' },
     { name: 'list', model: 'blog_posts', search: '新品 100%', page: 4 },
     { name: 'entry', model: 'pages', id: 'x-1', locale: 'en', editor: true },
@@ -162,4 +165,6 @@ test('role-restricted routes mirror the API permissions', () => {
   assert.equal(adminRouteAllowed({ name: 'list', model: 'site' }, 'ADMIN'), true);
   assert.equal(adminRouteAllowed({ name: 'list', model: 'pages' }, 'EDITOR'), true);
   assert.equal(adminRouteAllowed({ name: 'screen', screen: 'navigation' }, 'EDITOR'), true);
+  // The shared header/footer screen opens read-only for EDITOR (writes stay refused by the API).
+  assert.equal(adminRouteAllowed({ name: 'screen', screen: 'layout' }, 'EDITOR'), true);
 });

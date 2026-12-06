@@ -8,11 +8,13 @@
 | 路徑 | 畫面 |
 | --- | --- |
 | `/` | 儀表板 |
-| `/structure`、`/navigation`、`/media`、`/inquiries`、`/users`、`/account`、`/models`、`/audit` | 網站結構、導覽選單、素材、詢問、帳號、個人帳號、內容模型、操作紀錄 |
+| `/structure`、`/layout`、`/navigation`、`/media`、`/inquiries`、`/users`、`/account`、`/models`、`/audit` | 所有頁面與網址（網站結構）、頁首與頁尾、導覽選單、素材、詢問、帳號、個人帳號、內容模型、操作紀錄 |
 | `/content/{model}` | 內容列表，查詢字串 `search`、`page`、`archived=1`；網站設定使用 `/site` |
 | `/content/{model}/new`、`/content/{model}/{id}` | 內容表單，`locale=zh-TW｜en`；加 `editor=1` 開啟頁面編輯器 |
 
-  路由僅決定顯示什麼畫面（`models`、`audit` 限 BUILDER，`users`、`inquiries`、`site` 不開放 EDITOR），實際權限仍由 API 檢查。
+  路由僅決定顯示什麼畫面（`models`、`audit` 限 BUILDER，`users`、`inquiries`、`site` 不開放 EDITOR；`layout` 開放 EDITOR 唯讀檢視），實際權限仍由 API 檢查。
+- 側欄「前台頁面」（`apps/admin/src/sidebar-nav.tsx`）：頁首與頁尾、導覽選單、前 8 個一般頁面（直接開啟 `editor=1`）、新增頁面、所有頁面與網址。頁面清單來自 `/admin/site-structure`，路徑變更或一般頁面列表重新載入（儲存、發布、排序、封存後）時重新取得（250ms 合併）。
+- 頁首與頁尾（`apps/admin/src/layout-editor.tsx`）：編輯 `site` 單筆內容中的 logo、title、tagline、email、address、copyright、footer_note、show_theme_switcher、theme_switcher_label，其餘欄位原樣保留。儲存與發布沿用 `PUT /admin/content/site/{id}` 與 `POST /admin/entries/{id}/publish`（含 expectedRevision）。預覽在獨立 iframe 使用 `@silver/blocks` 的 SiteHeader／SiteFooter 與前台樣式，選單為該語言已發布的選單。頁面編輯器畫布中的共用頁首／頁尾設為 `inert`，以虛線與標籤標示，並提供前往 `/layout` 的按鈕（經未儲存修改提醒）。
 - 儲存內容需 locale、slug、data、expectedRevision，頁面可含 page；草稿不會自動發布。內容表單與頁面編輯器都可在同一處儲存草稿、預覽與發布，沿用相同的 expectedRevision 檢查；發布前會先儲存目前的編輯並確認。
 - 新登入的工作階段及 Cookie 自登入起有效 30 天，不因操作自動延長；既有工作階段維持原到期時間。
 - 服務項目可使用頁面編輯器；首次開啟會帶入既有服務說明，保存草稿後才採用版面。超過 10,000 字元的舊說明需先縮短。第一個已選素材的「圖片／封面」元件同時用作服務列表封面；圖片權限依草稿、預覽與發布狀態控制。

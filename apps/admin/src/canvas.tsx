@@ -20,6 +20,8 @@ export type CanvasState = {
   locale: string;
   site: SiteSettings;
   nav: NavLink[];
+  /** Open the 「頁首與頁尾」 screen (through the unsaved-changes guard). */
+  editLayout?: () => void;
 };
 const CanvasContext = createContext<CanvasState>({
   theme: 'studio',
@@ -86,7 +88,8 @@ export function useSiteFrame(locale: string) {
 }
 
 /** Block environment inside the editor: admin media URLs, site routing, an inert contact form. */
-const adminMediaUrl = (id: string) => `${API}/api/v1/admin/media/${encodeURIComponent(id)}/file`;
+export const adminMediaUrl = (id: string) =>
+  `${API}/api/v1/admin/media/${encodeURIComponent(id)}/file`;
 export function useBlockEnv(): BlockEnv {
   const { theme, locale } = useCanvas();
   return {
@@ -153,14 +156,52 @@ export function CanvasFrame({
   const home = `/${theme}/${locale}`;
   return (
     <div className={`site ${theme}`} lang={locale === 'en' ? 'en' : 'zh-Hant'}>
-      <SiteHeader
-        site={site}
-        homeHref={home}
-        mediaUrl={adminMediaUrl}
-        nav={<SiteNav links={nav} theme={theme} locale={locale} />}
-      />
+      <SharedPart label="共用頁首 · 所有頁面相同">
+        <SiteHeader
+          site={site}
+          homeHref={home}
+          mediaUrl={adminMediaUrl}
+          nav={<SiteNav links={nav} theme={theme} locale={locale} />}
+        />
+      </SharedPart>
       <main className={pageClassName({ brand, font })}>{children}</main>
-      <SiteFooter site={site} homeHref={home} mediaUrl={adminMediaUrl} />
+      <SharedPart label="共用頁尾 · 所有頁面相同" bottom>
+        <SiteFooter site={site} homeHref={home} mediaUrl={adminMediaUrl} />
+      </SharedPart>
+    </div>
+  );
+}
+
+/**
+ * The site-wide header or footer in the canvas: not editable here, outlined and labelled, with a
+ * way to the 「頁首與頁尾」 screen (through the unsaved-changes guard). Styled in canvas-iframe.tsx.
+ */
+function SharedPart({
+  label,
+  bottom,
+  children,
+}: {
+  label: string;
+  bottom?: boolean;
+  children: ReactNode;
+}) {
+  const { editLayout } = useCanvas();
+  return (
+    <div
+      className={'silver-shared' + (bottom ? ' is-bottom' : '')}
+      title="全站共用的區域，無法在頁面編輯器中修改"
+    >
+      <div className="silver-shared-badge">
+        <span>{label}</span>
+        {editLayout && (
+          <button type="button" onClick={editLayout}>
+            編輯頁首與頁尾 →
+          </button>
+        )}
+      </div>
+      <div className="silver-shared-body" inert>
+        {children}
+      </div>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { collectionPath, entryPath, siteUrl } from '@silver/contracts';
 import { api } from './api';
+import { useRouter } from './router';
 import { storedTheme } from './canvas';
 import { StatusPill, translationStatus, WEB_URL } from './status';
 
 export function WebsiteStructure({ select, report }: any) {
+  const { link } = useRouter();
   const [structure, setStructure] = useState<any>(null),
     [search, setSearch] = useState('');
   // Links open the live site in the design last chosen in the page editor.
@@ -19,13 +21,41 @@ export function WebsiteStructure({ select, report }: any) {
       <div className="page-heading">
         <div>
           <div className="eyebrow">WEBSITE STRUCTURE</div>
-          <h1>網站結構</h1>
+          <h1>所有頁面與網址</h1>
           <p>所有前台頁面與內容入口，集中查看路徑、語言和發布狀態。</p>
         </div>
         <button className="button" onClick={() => select('navigation')}>
           管理導覽與順序
         </button>
       </div>
+      <section className="panel form-panel structure-anatomy">
+        <h2>每個前台頁面都由三個部分組成</h2>
+        <ol className="layout-anatomy">
+          <li>
+            <b>共用頁首</b>
+            <span>Logo、網站名稱、導覽選單 · 全站相同</span>
+          </li>
+          <li className="is-page">
+            <b>頁面內容</b>
+            <span>每一頁不同 · 在各頁面的頁面編輯器編輯</span>
+          </li>
+          <li>
+            <b>共用頁尾</b>
+            <span>聯絡資訊、版權文字 · 全站相同</span>
+          </li>
+        </ol>
+        <p className="muted">
+          頁首與頁尾修改一次就會套用到所有頁面：文字與 Logo 請到{' '}
+          <a className="text-link" {...link({ name: 'screen', screen: 'layout' })}>
+            頁首與頁尾
+          </a>
+          ，選單項目與順序請到{' '}
+          <a className="text-link" {...link({ name: 'screen', screen: 'navigation' })}>
+            導覽選單
+          </a>
+          。頁面中間的內容則在下方各頁面按「編輯頁面」修改。
+        </p>
+      </section>
       <section className="panel form-panel">
         <div className="section-heading">
           <h2>一般頁面</h2>
