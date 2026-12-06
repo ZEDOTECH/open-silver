@@ -11,7 +11,7 @@
 
 前台的「編輯此頁」連結指向 `PUBLIC_ADMIN_URL`，Compose 預設為 `/admin`；管理介面放在其他網址時才需設定。本機開發則在 `.env` 設定 `PUBLIC_ADMIN_URL`（預設 `http://localhost:5173`）與 `VITE_ADMIN_BASE`（開發 `/`，Docker 建置為 `/admin/`，需與 `PUBLIC_ADMIN_URL` 的路徑一致）。
 
-僅在本機 HTTP 驗證時，設定 `SITE_ORIGIN=http://localhost:8080`、`COOKIE_SECURE=false`、`APP_ENV=development`。正式環境必須使用 HTTPS 與 Secure cookie。不要公開 PostgreSQL port。
+本機 HTTP 驗證可直接使用正式設定（`COOKIE_SECURE=true`、`APP_ENV=production`），只把 `SITE_ORIGIN` 設為 `http://localhost:<HTTP_PORT>`（須含連接埠）並以 `http://localhost` 開啟：瀏覽器將 localhost 視為安全來源，會儲存並送出 Secure cookie。若改用區網 IP 或其他主機名稱以 HTTP 連線，Secure cookie 不會生效，登入後會立即失去工作階段；此時才設定 `COOKIE_SECURE=false`、`APP_ENV=development`。正式環境必須使用 HTTPS 與 Secure cookie。不要公開 PostgreSQL port。
 
 ## 升級
 
@@ -46,7 +46,7 @@ node scripts/backup.mjs restore backups/2026-10-25 --env-file .env --confirm-res
 
 ## 隔離演練
 
-測試部署請在獨立 env 設定 `COMPOSE_PROJECT_NAME`、不同 `HTTP_PORT` 與版本標籤，避免覆蓋既有部署的映像或 volumes。備份與還原命令必須使用同一份 `--env-file`；先確認專案名稱、目標資料庫與連接埠，再執行還原。
+測試部署請在獨立 env 設定 `COMPOSE_PROJECT_NAME`、不同 `HTTP_PORT` 與版本標籤（`SILVER_VERSION`），避免覆蓋既有部署的映像或 volumes；`compose.yaml` 預設專案名稱為 `silver`，env 檔中的 `COMPOSE_PROJECT_NAME` 會覆寫它，備份腳本也依賴這個設定找到正確的專案。管理介面映像名稱為 `<專案名稱>-admin`，平台映像為 `silver-platform:<SILVER_VERSION>`；演練結束以 `docker compose --env-file <env> down -v` 移除容器與 volumes，再刪除這兩個映像標籤。備份與還原命令必須使用同一份 `--env-file`；先確認專案名稱、目標資料庫與連接埠，再執行還原。
 
 Windows 若已安裝 Docker Desktop 但終端找不到 `docker`，請將其 `resources/bin` 加入該終端 PATH，之後再執行 Node 備份腳本；只用完整路徑執行 compose 不會讓腳本內的 `docker` 自動可用。
 
