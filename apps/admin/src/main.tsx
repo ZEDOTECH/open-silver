@@ -57,7 +57,9 @@ function App() {
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [mobile, setMobile] = useState(false),
-    [health, setHealth] = useState('正在檢查連線');
+    [health, setHealth] = useState('正在檢查連線'),
+    // Bumped when the sidebar's 內容模型 is clicked while already open, to return to its grid.
+    [modelsReset, setModelsReset] = useState(0);
   const { route, navigate, link } = useRouter();
   // Message to show once the next route is on screen (e.g. why a page was not opened).
   const flash = useRef('');
@@ -138,6 +140,7 @@ function App() {
   const modelKey = adminRouteModel(shown);
   const model = models.find((m) => m.key === modelKey);
   const go = (s: AdminScreen) => link({ name: 'screen', screen: s });
+  const modelsLink = go('models');
   const titles: Record<string, string> = {
     dashboard: '工作概覽',
     models: '內容模型',
@@ -213,7 +216,29 @@ function App() {
         </Nav>
         {user.role === 'BUILDER' && (
           <>
-            <Nav icon={Layers} active={screen === 'models'} {...go('models')}>
+            <Nav
+              icon={Layers}
+              active={screen === 'models'}
+              href={modelsLink.href}
+              onClick={(e) => {
+                // Plain click on the open models screen: ask about unsaved edits, then show the grid.
+                if (
+                  screen === 'models' &&
+                  e.button === 0 &&
+                  !e.metaKey &&
+                  !e.ctrlKey &&
+                  !e.shiftKey &&
+                  !e.altKey
+                ) {
+                  if (!confirmLeave()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  setModelsReset((n) => n + 1);
+                }
+                modelsLink.onClick(e);
+              }}
+            >
               內容模型
             </Nav>
             <Nav icon={FileText} active={screen === 'audit'} {...go('audit')}>
@@ -311,7 +336,13 @@ function App() {
           ) : screen === 'account' ? (
             <Account user={user} report={report} notify={notify} />
           ) : screen === 'models' ? (
-            <Models models={models} refresh={refresh} report={report} notify={notify} />
+            <Models
+              key={modelsReset}
+              models={models}
+              refresh={refresh}
+              report={report}
+              notify={notify}
+            />
           ) : screen === 'media' ? (
             <MediaManager report={report} notify={notify} />
           ) : screen === 'users' ? (
@@ -1461,13 +1492,30 @@ function Models({ models, refresh, report, notify }: any) {
     <>
       <Heading
         eyebrow="CONTENT ARCHITECTURE"
-        title="內容模型"
-        description="定義資料結構，讓新的內容需求立即開始。"
+        title={form ? (selected ? selected.name : '建立模型') : '內容模型'}
+        description={
+          form
+            ? selected
+              ? '編輯欄位與設定；已建立的欄位鍵與型別無法變更。'
+              : '設定模型名稱、識別碼與欄位。'
+            : '定義資料結構，讓新的內容需求立即開始。'
+        }
       >
-        <button className="button" onClick={() => edit(null)}>
-          <Plus size={17} />
-          建立模型
-        </button>
+        {form ? (
+          <button
+            className="button secondary"
+            onClick={() => {
+              if (confirmLeave()) setForm(null);
+            }}
+          >
+            ← 返回內容模型
+          </button>
+        ) : (
+          <button className="button" onClick={() => edit(null)}>
+            <Plus size={17} />
+            建立模型
+          </button>
+        )}
       </Heading>
       {form ? (
         <section className="panel form-panel">
