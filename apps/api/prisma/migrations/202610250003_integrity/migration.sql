@@ -1,0 +1,11 @@
+BEGIN;
+ALTER TABLE "ContentModel" ADD COLUMN "nameEn" TEXT;
+ALTER TABLE "Media" ADD COLUMN "archived" BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE "SiteState" ("id" TEXT NOT NULL DEFAULT 'site', "version" INTEGER NOT NULL DEFAULT 1, "mediaIndexed" BOOLEAN NOT NULL DEFAULT false, CONSTRAINT "SiteState_pkey" PRIMARY KEY ("id"));
+INSERT INTO "SiteState" ("id") VALUES ('site');
+CREATE TABLE "PageRedirect" ("id" TEXT NOT NULL, "entryId" TEXT NOT NULL, "locale" TEXT NOT NULL, "path" TEXT NOT NULL, CONSTRAINT "PageRedirect_pkey" PRIMARY KEY ("id"), CONSTRAINT "PageRedirect_entryId_fkey" FOREIGN KEY ("entryId") REFERENCES "Entry"("id") ON DELETE CASCADE ON UPDATE CASCADE);
+CREATE UNIQUE INDEX "PageRedirect_locale_path_key" ON "PageRedirect"("locale", "path");
+CREATE TABLE "MediaReference" ("id" TEXT NOT NULL, "mediaId" TEXT NOT NULL, "translationId" TEXT NOT NULL, "published" BOOLEAN NOT NULL, CONSTRAINT "MediaReference_pkey" PRIMARY KEY ("id"), CONSTRAINT "MediaReference_mediaId_fkey" FOREIGN KEY ("mediaId") REFERENCES "Media"("id") ON DELETE CASCADE ON UPDATE CASCADE, CONSTRAINT "MediaReference_translationId_fkey" FOREIGN KEY ("translationId") REFERENCES "Translation"("id") ON DELETE CASCADE ON UPDATE CASCADE);
+CREATE UNIQUE INDEX "MediaReference_mediaId_translationId_published_key" ON "MediaReference"("mediaId", "translationId", "published");
+CREATE INDEX "MediaReference_mediaId_published_idx" ON "MediaReference"("mediaId", "published");
+COMMIT;

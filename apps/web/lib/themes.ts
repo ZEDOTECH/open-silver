@@ -1,0 +1,6 @@
+export const themes = [
+  { id: 'studio', label: '01 Studio', color: '#6e865f' },
+  { id: 'editorial', label: '02 Editorial', color: '#a65536' },
+  { id: 'graphite', label: '03 炭黑科技', color: '#343438' },
+  { id: 'signal', label: '04 亮黃品牌', color: '#ffcb2f' },
+] as const;

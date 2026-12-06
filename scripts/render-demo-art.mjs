@@ -1,0 +1,34 @@
+// Original vector furniture illustrations; no external images or fonts.
+// Run from repository root: node scripts/render-demo-art.mjs
+import { writeFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+const require = createRequire(resolve('apps/web/package.json'));
+const sharp = createRequire(require.resolve('next/package.json'))('sharp');
+const out = resolve('apps/api/assets/demo');
+await mkdir(out, { recursive: true });
+const defs = `<defs><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#f5f0e7"/><stop offset="1" stop-color="#e6ddcf"/></linearGradient><linearGradient id="wood"><stop stop-color="#c9a87c"/><stop offset=".5" stop-color="#e1c69e"/><stop offset="1" stop-color="#b88e60"/></linearGradient><linearGradient id="fabric" x2="0" y2="1"><stop stop-color="#a9b29d"/><stop offset="1" stop-color="#73846b"/></linearGradient><filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter><pattern id="grain" width="100" height="10" patternUnits="userSpaceOnUse"><path d="M0 2h100M15 7h60" stroke="#6b4929" stroke-opacity=".10"/></pattern></defs>`;
+const plant = `<g transform="translate(1020 320)"><path d="M0 220Q10 110-20 0M4 160Q-65 135-75 85M6 115Q70 95 75 30" fill="none" stroke="#60745b" stroke-width="7"/><ellipse cx="-29" cy="25" rx="25" ry="54" fill="#85997d" transform="rotate(-25 -29 25)"/><ellipse cx="-58" cy="100" rx="23" ry="45" fill="#6d8366" transform="rotate(-48 -58 100)"/><ellipse cx="62" cy="66" rx="23" ry="47" fill="#8b9b7f" transform="rotate(38 62 66)"/><path d="M-46 205h100l-13 100h-72Z" fill="#c1b8a7"/><ellipse cx="4" cy="205" rx="50" ry="11" fill="#a49a88"/></g>`;
+const desk = `<g><ellipse cx="590" cy="625" rx="370" ry="33" opacity=".12" filter="url(#shadow)"/><path d="M282 386h24v233h-24ZM810 386h24v233h-24Z" fill="#494b41"/><path d="M254 350h620v38H254Z" fill="url(#wood)"/><path d="M254 350h620v38H254Z" fill="url(#grain)"/><rect x="470" y="224" width="205" height="117" rx="7" fill="#454b46"/><rect x="480" y="234" width="185" height="96" rx="2" fill="#bac7bd"/><path d="M565 341v9h20v-9" stroke="#555c53" stroke-width="10"/><rect x="386" y="344" width="103" height="5" rx="2" fill="#d8d1c1"/><path d="M743 315h32l-4 33h-24Z" fill="#e6dfd0"/><path d="M775 321q25 0 14 18h-14" fill="none" stroke="#e6dfd0" stroke-width="5"/><path d="M365 406q-20-7-22 18l-8 90q0 20 24 20h94q17 0 13-23l-15-90q-2-18-20-15Z" fill="#8c9c83"/><path d="M345 532h115v18H345ZM356 550l-15 82M447 550l16 82" stroke="#4f594c" stroke-width="9"/></g>`;
+const sofa = `<g><ellipse cx="571" cy="624" rx="343" ry="36" opacity=".12" filter="url(#shadow)"/><path d="M291 535v76M849 535v76" stroke="#77664f" stroke-width="15"/><rect x="270" y="315" width="600" height="220" rx="38" fill="#7d8d73"/><rect x="297" y="334" width="262" height="148" rx="22" fill="url(#fabric)"/><rect x="570" y="334" width="272" height="148" rx="22" fill="url(#fabric)"/><rect x="253" y="410" width="65" height="157" rx="24" fill="#8c9d81"/><rect x="825" y="410" width="65" height="157" rx="24" fill="#8c9d81"/><rect x="320" y="477" width="248" height="87" rx="18" fill="#a0ae94"/><rect x="574" y="477" width="247" height="87" rx="18" fill="#a0ae94"/><path d="M329 374q5-15 20-12l89 14q14 2 11 18l-12 79-115-16Z" fill="#e5d6b8"/><path d="M720 370q5-15 20-10l70 16 3 88-112 5Z" fill="#c9b29a"/><ellipse cx="563" cy="633" rx="173" ry="35" fill="#c7a980"/><path d="M415 632v24q150 35 295 0v-24" fill="#b5966f"/><path d="M461 655l-10 49M666 655l9 49" stroke="#967b59" stroke-width="14"/></g>`;
+const shelf = `<g><ellipse cx="570" cy="646" rx="280" ry="27" opacity=".13" filter="url(#shadow)"/><path d="M350 209h28v431h-28ZM773 209h28v431h-28Z" fill="#b18c61"/><path d="M350 209h451v25H350ZM350 354h451v25H350ZM350 495h451v25H350ZM350 615h451v25H350Z" fill="url(#wood)"/><path d="M350 209h451v25H350ZM350 354h451v25H350ZM350 495h451v25H350ZM350 615h451v25H350Z" fill="url(#grain)"/><rect x="400" y="270" width="22" height="84" fill="#8b9b87"/><rect x="426" y="254" width="28" height="100" fill="#e1d3bd"/><rect x="458" y="278" width="21" height="76" fill="#b88b73"/><path d="M665 292q-30 0-30 30t30 30 30-30-30-30" fill="#d8c4aa"/><rect x="407" y="431" width="133" height="63" rx="5" fill="#bab7a5"/><rect x="422" y="442" width="101" height="4" fill="#a8a593"/><path d="M650 415h60l16 80h-92Z" fill="#8d9a89"/><ellipse cx="680" cy="414" rx="30" ry="8" fill="#707e6c"/><rect x="575" y="568" width="167" height="47" rx="4" fill="#c9b897"/><rect x="416" y="552" width="25" height="63" fill="#aa7862"/></g>`;
+const material = `<g><ellipse cx="590" cy="598" rx="370" ry="36" opacity=".12" filter="url(#shadow)"/><path d="M270 280h340v270H270Z" fill="url(#wood)"/><path d="M270 280h340v270H270Z" fill="url(#grain)"/><path d="M270 550h340v23H270Z" fill="#a9875e"/><rect x="540" y="359" width="300" height="222" rx="10" fill="#8a9b7d"/><path d="M560 379h260M560 389h260M560 399h260M560 409h260M560 419h260M560 429h260M560 439h260M560 449h260M560 459h260M560 469h260M560 479h260M560 489h260M560 499h260M560 509h260M560 519h260M560 529h260M560 539h260M560 549h260M560 559h260" stroke="#e4e7d9" stroke-opacity=".22" stroke-width="2"/><ellipse cx="787" cy="300" rx="76" ry="67" fill="#d2c5ae"/><ellipse cx="787" cy="290" rx="76" ry="60" fill="#e8ddc9"/><ellipse cx="787" cy="288" rx="46" ry="36" fill="#c4b69b"/></g>`;
+const scenes = [
+  ['balance', 'BALANCE / WORK IN HARMONY', desk],
+  ['flow', 'FLOW / ROOM TO CHANGE', sofa],
+  ['origin', 'ORIGIN / ESSENTIAL FORMS', shelf],
+  [
+    'living',
+    'SPACES / MADE FOR EVERYDAY',
+    `<g transform="translate(-70 90) scale(.75)">${sofa}</g><g transform="translate(610 150) scale(.44)">${shelf}</g>`,
+  ],
+  ['materials', 'MATERIALS / TACTILE DETAILS', material],
+];
+for (const [name, title, objects] of scenes) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">${defs}<rect width="1200" height="800" fill="url(#wall)"/><path d="M0 570h1200v230H0Z" fill="#d8cfbf"/><path d="M120 0h220v430H120Z" fill="#fff9ed" opacity=".55"/><path d="M130 0v420M230 0v420" stroke="#d8cfbf" stroke-width="4"/><path d="M340 430L800 800H400L120 430Z" fill="#fff8e6" opacity=".20"/>${plant}${objects}<text x="58" y="66" font-family="sans-serif" font-size="17" letter-spacing="3" fill="#4f5e4b">ZEDOTECH DESIGN</text><text x="58" y="728" font-family="sans-serif" font-size="23" letter-spacing="3" fill="#465342">${title}</text><text x="58" y="761" font-family="sans-serif" font-size="12" letter-spacing="2" fill="#6c7465">ORIGINAL DEMO ILLUSTRATION / NOT A PRODUCT PHOTOGRAPH</text></svg>`;
+  await writeFile(resolve(out, `${name}.svg`), svg);
+  await sharp(Buffer.from(svg))
+    .png()
+    .toFile(resolve(out, `${name}.png`));
+}
+console.log('Rendered five original demo illustrations.');

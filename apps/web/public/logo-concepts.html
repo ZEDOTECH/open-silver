@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>ZEDOTECH Design — 10 種品牌識別方向</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light;
+        --paper: #f5f3ee;
+        --ink: #29292e;
+        --yellow: #ffcb2f;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Arial, 'Microsoft JhengHei', sans-serif;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #987000;
+        outline-offset: 5px;
+      }
+      .wrap {
+        max-width: 1280px;
+        margin: auto;
+        padding: 0 5%;
+      }
+      header.wrap {
+        padding-top: 55px;
+        padding-bottom: 34px;
+        border-top: 6px solid var(--yellow);
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 10px;
+        letter-spacing: 2px;
+        font-weight: 700;
+      }
+      .eyebrow i {
+        width: 9px;
+        height: 9px;
+        background: #29292e;
+        transform: rotate(45deg);
+      }
+      .heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 35px;
+        margin-top: 30px;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(32px, 4vw, 54px);
+        letter-spacing: -2px;
+        line-height: 1.25;
+      }
+      h1 span {
+        font-weight: 400;
+      }
+      .intro {
+        max-width: 405px;
+        color: #73716e;
+        font-size: 13px;
+        line-height: 1.9;
+        margin: 0 0 4px;
+      }
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: #f5f3eef5;
+        backdrop-filter: blur(12px);
+        border-top: 1px solid #d9d6cf;
+        border-bottom: 1px solid #d9d6cf;
+      }
+      .toolbar .wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+      }
+      .toolbar small {
+        color: #77746e;
+        font-size: 11px;
+      }
+      .segmented {
+        display: flex;
+        gap: 3px;
+        padding: 4px;
+        border: 1px solid #d6d3cb;
+        border-radius: 9px;
+      }
+      .segmented button {
+        border: 0;
+        border-radius: 5px;
+        padding: 8px 16px;
+        background: transparent;
+        color: #6a6863;
+        font-size: 11px;
+      }
+      .segmented button[aria-pressed='true'] {
+        background: #29292e;
+        color: #fff;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        padding-top: 30px;
+        padding-bottom: 140px;
+      }
+      .choice {
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 0;
+        color: inherit;
+        border: 1px solid #dcd9d1;
+        background: #fffdf9;
+        border-radius: 14px;
+        overflow: hidden;
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+      .choice:hover {
+        border-color: #99938a;
+        box-shadow: 0 9px 28px #2626290a;
+      }
+      .choice[aria-pressed='true'] {
+        border-color: #8b6700;
+        box-shadow: 0 0 0 3px var(--yellow);
+      }
+      .canvas {
+        --primary: #ffcb2f;
+        --text: #f7f7f5;
+        --secondary: #efefed;
+        height: 224px;
+        color: var(--text);
+        background: #303034;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+        padding: 35px;
+      }
+      body.light .canvas {
+        --canvas-ink: #fffefa;
+        --primary: #2d2d32;
+        --text: #2d2d32;
+        --secondary: #c29405;
+        background: #fffefa;
+      }
+      .canvas::after {
+        content: attr(data-number);
+        position: absolute;
+        left: 20px;
+        top: 18px;
+        color: var(--text);
+        opacity: 0.28;
+        font-size: 9px;
+        letter-spacing: 2px;
+      }
+      .lockup {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 19px;
+        width: 100%;
+      }
+      .mark {
+        display: flex;
+        flex: 0 0 60px;
+        width: 60px;
+        height: 60px;
+        color: var(--primary);
+        align-items: center;
+        justify-content: center;
+      }
+      .mark svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .type {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .name {
+        font-size: 28px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -1px;
+        white-space: nowrap;
+      }
+      .descriptor {
+        font-size: 8px;
+        letter-spacing: 4px;
+        line-height: 1;
+        font-weight: 400;
+      }
+      .info {
+        padding: 21px 23px 23px;
+        min-height: 120px;
+      }
+      .info-top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .number {
+        font:
+          11px 'Courier New',
+          monospace;
+        color: #938e84;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+        font-weight: 600;
+      }
+      .select-label {
+        margin-left: auto;
+        font-size: 10px;
+        color: #8e887b;
+      }
+      .choice[aria-pressed='true'] .select-label {
+        color: #4d3d00;
+        font-weight: 700;
+      }
+      .description {
+        margin: 12px 0 0;
+        font-size: 11px;
+        line-height: 1.8;
+        color: #807b72;
+      }
+      .selection {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        background: #29292ef5;
+        backdrop-filter: blur(12px);
+        color: #fff;
+        z-index: 5;
+      }
+      .selection .wrap {
+        min-height: 76px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding-top: 15px;
+        padding-bottom: 15px;
+      }
+      #selected {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .selection p {
+        color: #b8b8c0;
+        font-size: 11px;
+        margin: 6px 0 0;
+      }
+      .selection .count {
+        color: var(--yellow);
+        font:
+          22px 'Courier New',
+          monospace;
+        white-space: nowrap;
+      }
+      /* Each proposal has its own proportions, symbol and typography. */
+      .fold .mark {
+        transform: skewY(-3deg);
+      }
+      .fold .name {
+        font-style: italic;
+        letter-spacing: -1.5px;
+      }
+      .fold .name em {
+        color: var(--primary);
+        font-style: inherit;
+        font-weight: 400;
+      }
+      .fold .descriptor {
+        border-top: 1px solid #ffffff30;
+        padding-top: 10px;
+        letter-spacing: 5px;
+      }
+      .monogram .name {
+        font-size: 26px;
+        letter-spacing: 2px;
+        font-weight: 500;
+      }
+      .monogram .descriptor {
+        font-size: 10px;
+        letter-spacing: 6px;
+      }
+      .orbit .name {
+        font-size: 25px;
+        letter-spacing: 2px;
+        font-weight: 400;
+      }
+      .orbit .descriptor {
+        color: var(--primary);
+        letter-spacing: 4.5px;
+      }
+      .pixel .name {
+        font-family: 'Courier New', monospace;
+        letter-spacing: -1.5px;
+        font-size: 27px;
+      }
+      .pixel .descriptor {
+        font-family: 'Courier New', monospace;
+        letter-spacing: 2.5px;
+      }
+      .word .lockup {
+        flex-direction: column;
+        gap: 16px;
+      }
+      .word .name {
+        font-family: Arial, sans-serif;
+        font-size: 39px;
+        letter-spacing: -2px;
+        font-weight: 900;
+      }
+      .word .name b {
+        color: var(--primary);
+        font-weight: 900;
+      }
+      .word .descriptor {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 9px;
+        letter-spacing: 6px;
+      }
+      .word .descriptor::before,
+      .word .descriptor::after {
+        content: '';
+        width: 32px;
+        height: 2px;
+        background: var(--primary);
+      }
+      .architecture .name {
+        font-size: 26px;
+        font-weight: 400;
+        letter-spacing: 3px;
+      }
+      .architecture .descriptor {
+        font-size: 8px;
+        letter-spacing: 7px;
+      }
+      .signature .mark {
+        width: 75px;
+        flex-basis: 75px;
+      }
+      .signature .name {
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 28px;
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+      .signature .descriptor {
+        font-family: Georgia, serif;
+        font-size: 13px;
+        font-style: italic;
+        letter-spacing: 2px;
+        text-transform: none;
+      }
+      .badge .name {
+        letter-spacing: 1.5px;
+        font-size: 26px;
+      }
+      .badge .descriptor {
+        color: var(--primary);
+        letter-spacing: 3px;
+      }
+      .code .type {
+        gap: 12px;
+      }
+      .code .name {
+        font-family: 'Courier New', monospace;
+        font-size: 25px;
+        font-weight: 400;
+        letter-spacing: -1px;
+        text-transform: lowercase;
+      }
+      .code .name b {
+        color: var(--primary);
+        font-weight: 400;
+      }
+      .code .descriptor {
+        letter-spacing: 2px;
+        font:
+          10px 'Courier New',
+          monospace;
+      }
+      .link .name {
+        font-size: 27px;
+        font-weight: 700;
+        letter-spacing: -1px;
+      }
+      .link .descriptor {
+        font-size: 9px;
+        letter-spacing: 5px;
+      }
+      .link .mark {
+        width: 68px;
+        flex-basis: 68px;
+      }
+      body.light .fold .descriptor {
+        border-color: #29292e25;
+      }
+      @media (min-width: 1500px) {
+        .wrap {
+          padding-left: 30px;
+          padding-right: 30px;
+        }
+      }
+      @media (max-width: 900px) {
+        .canvas {
+          padding: 25px 12px;
+        }
+        .lockup {
+          gap: 12px;
+        }
+        .mark {
+          width: 48px;
+          flex-basis: 48px;
+          height: 48px;
+        }
+        .name {
+          font-size: 24px;
+        }
+        .monogram .name,
+        .orbit .name,
+        .architecture .name,
+        .badge .name {
+          font-size: 21px;
+        }
+        .word .name {
+          font-size: 32px;
+        }
+        .signature .name {
+          font-size: 23px;
+        }
+        .pixel .name,
+        .code .name,
+        .link .name {
+          font-size: 22px;
+        }
+      }
+      @media (max-width: 640px) {
+        header.wrap {
+          padding-top: 32px;
+        }
+        .heading {
+          display: block;
+          margin-top: 22px;
+        }
+        h1 {
+          font-size: 36px;
+        }
+        .intro {
+          margin-top: 18px;
+          font-size: 12px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+          gap: 22px;
+          padding-top: 22px;
+        }
+        .canvas {
+          height: 210px;
+        }
+        .toolbar small {
+          font-size: 10px;
+          max-width: 125px;
+          line-height: 1.5;
+        }
+        .segmented button {
+          padding: 8px 12px;
+        }
+        .selection .wrap {
+          gap: 12px;
+        }
+        .selection .count {
+          font-size: 18px;
+        }
+        #selected {
+          font-size: 12px;
+        }
+        .selection p {
+          font-size: 10px;
+          line-height: 1.5;
+        }
+        .name {
+          font-size: 28px;
+        }
+        .word .name {
+          font-size: 37px;
+        }
+        .monogram .name,
+        .orbit .name,
+        .architecture .name,
+        .badge .name {
+          font-size: 24px;
+        }
+        .pixel .name,
+        .code .name,
+        .link .name {
+          font-size: 25px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap">
+      <div class="eyebrow"><i></i>ZEDOTECH DESIGN / IDENTITY EXPLORATIONS</div>
+      <div class="heading">
+        <h1>10 個方向，<br /><span>找到你的品牌個性。</span></h1>
+        <p class="intro">
+          從有力量的幾何結構，到安靜的字體細節。<br />先選你喜歡的方向，再一起調整比例、字體與配色。
+        </p>
+      </div>
+    </header>
+    <div class="toolbar">
+      <div class="wrap">
+        <small>點選任一款式，標記你的偏好。</small>
+        <div class="segmented" role="group" aria-label="預覽背景">
+          <button type="button" aria-pressed="true" data-mode="dark">深色背景</button>
+          <button type="button" aria-pressed="false" data-mode="light">淺色背景</button>
+        </div>
+      </div>
+    </div>
+    <main class="wrap grid" id="concepts" aria-label="10 種 Logo 設計提案"></main>
+    <aside class="selection">
+      <div class="wrap">
+        <div>
+          <div id="selected" role="status" aria-live="polite">先看看，哪一個最像你的品牌？</div>
+          <p>選定後告訴我編號，也可以挑兩款喜歡的元素組合。</p>
+        </div>
+        <div class="count" id="selection-number">— / 10</div>
+      </div>
+    </aside>
+    <script>
+      const svg = (body) => `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">${body}</svg>`;
+      const primary = 'var(--primary)',
+        secondary = 'var(--secondary)';
+      const concepts = [
+        {
+          style: 'fold',
+          name: '斜切疾速',
+          description: '銳角、傾斜字體與折帶 Z。方向鮮明，偏向敏捷的科技品牌。',
+          mark: svg(
+            `<path d="M7 9H57L50 19H8Z M41 23H54L27 49H13Z" fill="${primary}"/><path d="M12 53H57V60H5Z" fill="${secondary}"/>`,
+          ),
+          type: 'ZEDO<em>TECH</em>',
+          sub: 'DESIGN',
+        },
+        {
+          style: 'monogram',
+          name: 'ZD 字母構築',
+          description: '以 Z 與 D 組成單一圖形。適合品牌識別、名片與獨立圖示。',
+          mark: svg(
+            `<rect x="3" y="3" width="58" height="58" rx="12" fill="${primary}"/><path d="M14 17H34L14 47H34 M41 17C56 17 56 47 41 47V17Z" stroke="var(--canvas-ink,#303034)" stroke-width="5" stroke-linejoin="miter"/>`,
+          ),
+          type: 'ZEDOTECH',
+          sub: 'DESIGN',
+        },
+        {
+          style: 'orbit',
+          name: '軌道連結',
+          description: '開放的環形軌道與輕盈字體，呈現整合、協作與持續擴展。',
+          mark: svg(
+            `<path d="M53 44A25 25 0 1 1 49 13" stroke="${primary}" stroke-width="2"/><path d="M20 22H44L20 42H44" stroke="${secondary}" stroke-width="4"/><circle cx="53" cy="16" r="4" fill="${primary}"/>`,
+          ),
+          type: 'ZEDOTECH',
+          sub: 'DESIGN',
+        },
+        {
+          style: 'pixel',
+          name: '模組像素',
+          description: '以方格模組構成 Z，搭配等寬字體。呼應程式、資料與系統建置。',
+          mark: svg(
+            `<path d="M7 7H21V21H7Z M25 7H39V21H25Z M43 7H57V21H43Z M25 25H39V39H25Z M7 43H21V57H7Z M25 43H39V57H25Z M43 43H57V57H43Z" fill="${primary}"/><path d="M43 25H57V39H43Z M7 25H21V39H7Z" fill="${secondary}" opacity=".18"/>`,
+          ),
+          type: 'ZEDOTECH',
+          sub: 'DESIGN / SYSTEMS',
+        },
+        {
+          style: 'word',
+          name: '純字體宣言',
+          description: '不依靠圖示，讓品牌名稱成為主角。厚實字重與黃色句點，直接有力。',
+          mark: '',
+          type: 'ZEDOTECH<b>.</b>',
+          sub: 'DESIGN',
+        },
+        {
+          style: 'architecture',
+          name: '建築秩序',
+          description: '細線框架、對角線與寬字距。理性而克制，偏向專業設計顧問。',
+          mark: svg(
+            `<path d="M9 9H55V55H9Z" stroke="${primary}" stroke-width="1.5"/><path d="M16 18H48L16 46H48" stroke="${secondary}" stroke-width="2.5"/><path d="M9 4V14M4 9H14M50 55H60M55 50V60" stroke="${primary}" stroke-width="1.5"/>`,
+          ),
+          type: 'ZEDOTECH',
+          sub: 'DESIGN',
+        },
+        {
+          style: 'signature',
+          name: '創作簽名',
+          description: '流動的手繪 Z 與襯線字體。保留個人筆觸，更像創意工作室。',
+          mark: svg(
+            `<path d="M8 18C20 9 42 8 55 14C42 21 23 34 13 47C26 40 44 39 57 43 M10 53C24 48 43 49 54 53" stroke="${primary}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+          ),
+          type: 'Zedotech',
+          sub: 'Design studio',
+        },
+        {
+          style: 'badge',
+          name: '工程徽章',
+          description: '六角結構與內嵌 Z，識別穩定。適合強調可靠度的技術服務。',
+          mark: svg(
+            `<path d="M32 3L57 17V47L32 61L7 47V17Z" stroke="${primary}" stroke-width="3"/><path d="M20 21H44L20 43H44" stroke="${secondary}" stroke-width="5"/><path d="M12 20V44" stroke="${primary}" stroke-width="1"/>`,
+          ),
+          type: 'ZEDOTECH',
+          sub: 'DESIGN ENGINEERING',
+        },
+        {
+          style: 'code',
+          name: '程式語言',
+          description: '以程式括號包住 Z，搭配小寫等寬字體。清楚傳達數位開發定位。',
+          mark: svg(
+            `<path d="M13 17L3 32L13 47M51 17L61 32L51 47" stroke="${primary}" stroke-width="3"/><path d="M21 23H43L21 41H43" stroke="${secondary}" stroke-width="4"/>`,
+          ),
+          type: 'zedotech<b>_</b>',
+          sub: '// design & development',
+        },
+        {
+          style: 'link',
+          name: '雙向連結',
+          description: '交錯的兩條帶狀結構，象徵設計與技術接軌。圓潤、親和且有整合感。',
+          mark: svg(
+            `<path d="M21 39L15 45A10 10 0 0 1 1 31L20 12A10 10 0 0 1 34 26L28 32" transform="translate(8 0)" stroke="${primary}" stroke-width="7" stroke-linecap="round"/><path d="M35 25L41 19A10 10 0 0 1 55 33L36 52A10 10 0 0 1 22 38L28 32" stroke="${secondary}" stroke-width="7" stroke-linecap="round"/>`,
+          ),
+          type: 'zedotech',
+          sub: 'DESIGN',
+        },
+      ];
+      const container = document.getElementById('concepts');
+      concepts.forEach((concept, index) => {
+        const number = String(index + 1).padStart(2, '0');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `choice ${concept.style}`;
+        button.setAttribute('aria-label', `選擇 ${number} ${concept.name}`);
+        button.setAttribute('aria-pressed', 'false');
+        button.innerHTML = `<div class="canvas" data-number="${number} / ZEDOTECH"><div class="lockup">${concept.mark ? `<span class="mark">${concept.mark}</span>` : ''}<span class="type"><span class="name">${concept.type}</span><span class="descriptor">${concept.sub}</span></span></div></div><div class="info"><div class="info-top"><span class="number">${number}</span><h2>${concept.name}</h2><span class="select-label">選擇此款 ↗</span></div><p class="description">${concept.description}</p></div>`;
+        button.addEventListener('click', () => {
+          document.querySelectorAll('.choice').forEach((item) => {
+            item.setAttribute('aria-pressed', String(item === button));
+            item.querySelector('.select-label').textContent =
+              item === button ? '已選擇 ✓' : '選擇此款 ↗';
+          });
+          document.getElementById('selected').textContent = `你的選擇：${number} ${concept.name}`;
+          document.getElementById('selection-number').textContent = number + ' / 10';
+        });
+        container.appendChild(button);
+      });
+      document.querySelectorAll('[data-mode]').forEach((button) =>
+        button.addEventListener('click', () => {
+          document.body.classList.toggle('light', button.dataset.mode === 'light');
+          document
+            .querySelectorAll('[data-mode]')
+            .forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+        }),
+      );
+    </script>
+  </body>
+</html>

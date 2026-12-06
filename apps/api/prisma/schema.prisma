@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  name String
+  passwordHash String
+  role String
+  active Boolean @default(true)
+  sessions Session[]
+  createdAt DateTime @default(now())
+}
+model Session {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  csrf String
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+model ContentModel {
+  id String @id @default(uuid())
+  key String @unique
+  name String
+  singleton Boolean @default(false)
+  nameEn String?
+  fields Json
+  version Int @default(1)
+  entries Entry[]
+  createdAt DateTime @default(now())
+}
+model ModelVersion {
+  id String @id @default(uuid())
+  modelId String
+  version Int
+  definition Json
+  actorId String
+  createdAt DateTime @default(now())
+  @@unique([modelId, version])
+}
+model Entry {
+  id String @id @default(uuid())
+  modelId String
+  model ContentModel @relation(fields: [modelId], references: [id])
+  archived Boolean @default(false)
+  sortOrder Int @default(0)
+  translations Translation[]
+  redirects PageRedirect[]
+  createdAt DateTime @default(now())
+}
+model Translation {
+  id String @id @default(uuid())
+  entryId String
+  entry Entry @relation(fields: [entryId], references: [id])
+  locale String
+  slug String
+  revision Int @default(1)
+  draft Json
+  published Json?
+  publishedAt DateTime?
+  updatedAt DateTime @updatedAt
+  mediaReferences MediaReference[]
+  @@unique([entryId, locale])
+}
+model Revision {
+  id String @id @default(uuid())
+  translationId String
+  revision Int
+  payload Json
+  actorId String
+  createdAt DateTime @default(now())
+  @@unique([translationId, revision])
+}
+model Media {
+  id String @id @default(uuid())
+  filename String
+  storageKey String @unique
+  mime String
+  size Int
+  alt String @default("")
+  archived Boolean @default(false)
+  references MediaReference[]
+  createdAt DateTime @default(now())
+}
+model MediaReference {
+  id String @id @default(uuid())
+  mediaId String
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  translationId String
+  translation Translation @relation(fields: [translationId], references: [id], onDelete: Cascade)
+  published Boolean
+  @@unique([mediaId, translationId, published])
+  @@index([mediaId, published])
+}
+model SiteState {
+  id String @id @default("site")
+  version Int @default(1)
+  mediaIndexed Boolean @default(false)
+}
+model PageRedirect {
+  id String @id @default(uuid())
+  entryId String
+  entry Entry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  locale String
+  path String
+  @@unique([locale, path])
+}
+model Inquiry {
+  id String @id @default(uuid())
+  name String
+  email String
+  message String
+  status String @default("NEW")
+  createdAt DateTime @default(now())
+}
+model Audit {
+  id String @id @default(uuid())
+  actorId String
+  actorName String?
+  actorType String?
+  action String
+  subjectId String
+  createdAt DateTime @default(now())
+}
+model RateLimit {
+  key String @id
+  hits Int
+  resetsAt DateTime
+}

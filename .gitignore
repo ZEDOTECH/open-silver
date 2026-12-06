@@ -1,0 +1,43 @@
+# Dependencies and package caches
+node_modules/
+.pnpm-store/
+
+# Build output and caches
+dist/
+.next/
+.turbo/
+.cache/
+*.tsbuildinfo
+*.log
+logs/
+
+# Local environment and credentials (keep configuration templates)
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local database, uploaded assets and backups
+.local/
+uploads/
+backups/
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+

@@ -1,0 +1,22 @@
+{
+  "name": "silver-platform",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @silver/api test",
+    "db:generate": "pnpm --filter @silver/api db:generate",
+    "db:migrate": "pnpm --filter @silver/api db:migrate",
+    "db:seed": "pnpm --filter @silver/api db:seed",
+    "test:integration": "pnpm --filter @silver/api test:integration",
+    "test:navigation": "pnpm --filter @silver/api exec tsx --test ../web/test/navigation.test.ts",
+    "test:demo": "pnpm --filter @silver/api test:demo"
+  },
+  "devDependencies": {
+    "prettier": "3.8.3"
+  }
+}

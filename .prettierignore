@@ -1,0 +1,9 @@
+node_modules
+pnpm-lock.yaml
+dist
+.next
+.local
+uploads
+backups
+*.sql
+*.md
