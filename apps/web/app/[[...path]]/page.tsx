@@ -1,7 +1,7 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import { get } from '../../lib/api';
 import { Shell, Pages, Cards, Detail } from '../../components/site';
-import { alternateContentPath } from '../../lib/routing';
+import { alternateContentPath, previewQuery } from '../../lib/routing';
 import { themes } from '../../lib/themes';
 import {
   canonicalUrl,
@@ -13,6 +13,15 @@ import {
 } from '../../lib/seo';
 import type { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
+type SearchParams = {
+  page?: string;
+  filterField?: string;
+  filterValue?: string;
+  /** Draft preview token issued by the admin; only unlocks its own entry and locale. */
+  preview?: string;
+};
+const previewToken = (search: SearchParams) =>
+  typeof search.preview === 'string' && search.preview ? search.preview : undefined;
 function parse(path: string[] = []) {
   const [theme = 'studio', locale = 'zh-TW', ...rest] = path;
   if (!themes.some((item) => item.id === theme) || !['zh-TW', 'en'].includes(locale)) notFound();
@@ -24,7 +33,7 @@ export async function generateMetadata({
   searchParams,
 }: {
   params: Promise<{ path?: string[] }>;
-  searchParams: Promise<{ page?: string; filterField?: string; filterValue?: string }>;
+  searchParams: Promise<SearchParams>;
 }): Promise<Metadata> {
   const { locale, rest } = parse((await params).path);
   const search = await searchParams;
@@ -49,9 +58,11 @@ export async function generateMetadata({
     const r =
       rest[0] === 'content' && rest[2]
         ? await get(
-            `content/${encodeURIComponent(rest[1])}/${encodeURIComponent(rest[2])}?locale=${locale}`,
+            `content/${encodeURIComponent(rest[1])}/${encodeURIComponent(rest[2])}?locale=${locale}${previewQuery(previewToken(search))}`,
           )
-        : await get(`pages?locale=${locale}&path=${encodeURIComponent(rest.join('/') || 'home')}`);
+        : await get(
+            `pages?locale=${locale}&path=${encodeURIComponent(rest.join('/') || 'home')}${previewQuery(previewToken(search))}`,
+          );
     const entry = Array.isArray(r.data) ? r.data[0] : r.data;
     if (!entry) notFound();
     title =
@@ -68,12 +79,16 @@ export async function generateMetadata({
   const fullTitle = title === company ? company : `${title} · ${company}`;
   const path = rest.length ? '/' + rest.map(encodeURIComponent).join('/') : '';
   const canonical = canonicalUrl(locale, path, isCollection ? page : 1);
+  // Preview links carry a credential: never index them or leak them through the referrer.
+  const preview = previewToken(search) !== undefined;
   return {
     title: fullTitle,
     description,
     alternates: { canonical, ...(languages && Object.keys(languages).length ? { languages } : {}) },
-    robots:
-      search.filterField || search.filterValue || !isIndexablePath('/' + rest.join('/'))
+    ...(preview ? { referrer: 'no-referrer' as const } : {}),
+    robots: preview
+      ? { index: false, follow: false }
+      : search.filterField || search.filterValue || !isIndexablePath('/' + rest.join('/'))
         ? { index: false, follow: true }
         : undefined,
     openGraph: {
@@ -92,10 +107,13 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ path?: string[] }>;
-  searchParams: Promise<{ page?: string; filterField?: string; filterValue?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const ctx = parse((await params).path);
   const search = await searchParams;
+  const token = previewToken(search);
+  // Set when the API actually served the draft for this route (the token matched it).
+  let preview: string | undefined;
   const requestedPage = Number(search.page ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const filters = search.filterField
@@ -107,9 +125,10 @@ export default async function Page({
   if (ctx.rest[0] === 'content' && ctx.rest[1]) {
     if (ctx.rest[2]) {
       const r = await get(
-        `content/${encodeURIComponent(ctx.rest[1])}/${encodeURIComponent(ctx.rest[2])}?locale=${ctx.locale}`,
+        `content/${encodeURIComponent(ctx.rest[1])}/${encodeURIComponent(ctx.rest[2])}?locale=${ctx.locale}${previewQuery(token)}`,
       );
-      body = <Detail entry={r.data} {...ctx} />;
+      if (r.preview) preview = token;
+      body = <Detail entry={r.data} {...ctx} preview={preview} />;
       alternatePath = alternateContentPath(r.data, ctx.locale);
     } else {
       const [r, schema] = await Promise.all([
@@ -196,17 +215,18 @@ export default async function Page({
     }
   } else {
     const r = await get(
-      `pages?locale=${ctx.locale}&path=${encodeURIComponent(ctx.rest.join('/') || 'home')}`,
+      `pages?locale=${ctx.locale}&path=${encodeURIComponent(ctx.rest.join('/') || 'home')}${previewQuery(token)}`,
     );
     if (!r.data[0]) notFound();
+    if (r.preview) preview = token;
     if (r.redirect)
       permanentRedirect(`/${ctx.theme}/${ctx.locale}${r.redirect === '/' ? '' : r.redirect}`);
     alternatePath = alternateContentPath(r.data[0], ctx.locale);
     structuredData = faqJsonLd(r.data[0].page);
     body = r.data[0].page ? (
-      <Pages page={r.data[0].page} {...ctx} />
+      <Pages page={r.data[0].page} {...ctx} preview={preview} />
     ) : (
-      <Detail entry={r.data[0]} {...ctx} />
+      <Detail entry={r.data[0]} {...ctx} preview={preview} />
     );
   }
   return (
@@ -214,6 +234,10 @@ export default async function Page({
       {...ctx}
       path={ctx.rest.length ? '/' + ctx.rest.join('/') : ''}
       alternatePath={alternatePath}
+      preview={preview}
+      previewRejected={
+        token !== undefined && !preview && !(ctx.rest[0] === 'content' && !ctx.rest[2])
+      }
     >
       {structuredData && (
         <script

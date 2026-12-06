@@ -11,6 +11,8 @@ import type { Request, Response } from 'express';
 import { Inject } from '@nestjs/common';
 export const hashToken = (v: string) => createHash('sha256').update(v).digest('hex');
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+/** Draft preview links stay valid for 30 minutes (mirrors PREVIEW_TTL_SECONDS in @silver/contracts). */
+export const PREVIEW_TTL_SECONDS = 30 * 60;
 export function passwordHash(password: string) {
   const salt = randomBytes(16).toString('hex');
   return salt + ':' + scryptSync(password, salt, 64).toString('hex');
@@ -86,7 +88,7 @@ export class Security {
   }
   signPreview(entryId: string, locale: string) {
     const payload = Buffer.from(
-      JSON.stringify({ entryId, locale, exp: Date.now() + 5 * 60000 }),
+      JSON.stringify({ entryId, locale, exp: Date.now() + PREVIEW_TTL_SECONDS * 1000 }),
     ).toString('base64url');
     return (
       payload + '.' + createHmac('sha256', settings.secret).update(payload).digest('base64url')
@@ -105,7 +107,17 @@ export class Security {
     } catch {
       throw new UnauthorizedException();
     }
-    if (data.exp < Date.now()) throw new UnauthorizedException('預覽連結已過期');
+    if (typeof data?.exp !== 'number' || data.exp < Date.now())
+      throw new UnauthorizedException('預覽連結已過期');
     return data as { entryId: string; locale: string; exp: number };
+  }
+  /** Like verifyPreview, but an invalid or expired token simply grants nothing. */
+  previewScope(token: string | undefined) {
+    if (!token) return null;
+    try {
+      return this.verifyPreview(token);
+    } catch {
+      return null;
+    }
   }
 }

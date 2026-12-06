@@ -1,4 +1,7 @@
+import { redirect } from 'next/navigation';
+import { entryPath, sitePath } from '@silver/contracts';
 import { get } from '../../lib/api';
+import { themes } from '../../lib/themes';
 import { Shell, Pages, Detail } from '../../components/site';
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -6,14 +9,21 @@ export const metadata = {
   robots: { index: false, follow: false },
   referrer: 'no-referrer' as const,
 };
+/**
+ * Legacy preview links: forward to the entry's real URL (`/{theme}/{locale}{path}?preview=…`).
+ * Entries without a public page of their own (site settings, menu links) still render here.
+ */
 export default async function Preview({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; theme?: string }>;
 }) {
-  const { token } = await searchParams;
+  const { token, theme: requested } = await searchParams;
   const r = await get('preview?token=' + encodeURIComponent(token ?? ''));
-  const ctx = { theme: 'studio', locale: r.data.locale, preview: token };
+  const theme = themes.some((t) => t.id === requested) ? requested! : 'studio';
+  const path = entryPath({ type: r.data.type, id: r.data.id, slug: r.data.slug });
+  if (path !== null) redirect(sitePath(theme, r.data.locale, path, token));
+  const ctx = { theme, locale: r.data.locale, preview: token };
   return (
     <Shell {...ctx} alternatePath={null}>
       {r.data.type !== 'services' && r.data.page ? (

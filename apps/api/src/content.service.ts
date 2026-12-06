@@ -24,7 +24,35 @@ import {
   validatePagePath,
   cleanHtml,
 } from './domain';
+import type { PublishStatus } from '@silver/contracts';
 const json = (v: unknown) => v as Prisma.InputJsonValue;
+/** Admin-only publication state of a translation (see publishStatus in @silver/contracts). */
+export function translationStatus(
+  t: { draft: unknown; published: unknown },
+  archived = false,
+): { status: PublishStatus; hasUnpublishedChanges: boolean } {
+  const hasUnpublishedChanges = !!t.published && !isDeepStrictEqual(t.draft, t.published);
+  return {
+    status: archived
+      ? 'archived'
+      : !t.published
+        ? 'draft'
+        : hasUnpublishedChanges
+          ? 'changed'
+          : 'published',
+    hasUnpublishedChanges,
+  };
+}
+/** Adds status/hasUnpublishedChanges to every translation of an admin entry payload. */
+export function withStatus<E extends { archived: boolean; translations: any[] }>(entry: E): E {
+  return {
+    ...entry,
+    translations: entry.translations.map((t) => ({
+      ...t,
+      ...translationStatus(t, entry.archived),
+    })),
+  };
+}
 @Injectable()
 export class ContentService {
   constructor(@Inject(Database) private db: Database) {}
@@ -244,15 +272,17 @@ export class ContentService {
         },
       };
     return {
-      data: await this.db.entry.findMany({
-        where,
-        include: { translations: true },
-        orderBy: ['pages', 'navigation'].includes(type)
-          ? [{ sortOrder: 'asc' }, { id: 'asc' }]
-          : { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
+      data: (
+        await this.db.entry.findMany({
+          where,
+          include: { translations: true },
+          orderBy: ['pages', 'navigation'].includes(type)
+            ? [{ sortOrder: 'asc' }, { id: 'asc' }]
+            : { createdAt: 'desc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        })
+      ).map(withStatus),
       meta: { page, pageSize, total: await this.db.entry.count({ where }) },
     };
   }
@@ -442,7 +472,7 @@ export class ContentService {
       await tx.audit.create({
         data: { ...(await auditActor(tx, actorId)), action: 'content.save', subjectId: entry.id },
       });
-      return { data: { ...t, entryId: entry.id } };
+      return { data: { ...t, entryId: entry.id, ...translationStatus(t) } };
     });
   }
   async publish(id: string, input: unknown, actorId: string, unpublish = false) {
@@ -514,7 +544,7 @@ export class ContentService {
           subjectId: id,
         },
       });
-      return { data: updated };
+      return { data: { ...updated, ...translationStatus(updated) } };
     });
   }
   async archive(id: string, actorId: string, archived = true) {
@@ -721,6 +751,40 @@ export class ContentService {
     });
     if (!e?.translations[0]) throw new NotFoundException();
     return { data: await this.serialize(e, e.translations[0], true) };
+  }
+  /**
+   * Draft of the entry/locale a preview token is scoped to, as a public detail response. Returns
+   * null when the token does not cover this exact entry, locale and model (callers then fall back
+   * to the published version).
+   */
+  async previewDetail(
+    scope: { entryId: string; locale: string } | null,
+    type: string,
+    id: string,
+    locale: string,
+  ) {
+    if (!scope || scope.entryId !== id || scope.locale !== locale) return null;
+    const e = await this.db.entry.findFirst({
+      where: { id, archived: false, model: { key: type } },
+      include: { model: true, translations: { where: { locale } } },
+    });
+    if (!e?.translations[0]) return null;
+    return this.serialize(e, e.translations[0], true);
+  }
+  /** Draft of the scoped page when the requested path is that draft's path (see previewDetail). */
+  async previewPage(
+    scope: { entryId: string; locale: string } | null,
+    path: string,
+    locale: string,
+  ) {
+    if (!scope || scope.locale !== locale) return null;
+    const e = await this.db.entry.findFirst({
+      where: { id: scope.entryId, archived: false, model: { key: 'pages' } },
+      include: { model: true, translations: { where: { locale } } },
+    });
+    const t = e?.translations[0];
+    if (!e || !t || (t.draft as any)?.slug !== path) return null;
+    return this.serialize(e, t, true);
   }
   async mediaAllowed(id: string, preview?: { entryId: string; locale: string }) {
     const published = await this.db.mediaReference.findFirst({

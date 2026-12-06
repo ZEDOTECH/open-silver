@@ -9,12 +9,14 @@ export function SiteNavigation({
   locale,
   alternatePath,
   initialVersion,
+  languageSwitch = true,
 }: {
   initialLinks: Link[];
   theme: string;
   locale: string;
   alternatePath?: string | null;
   initialVersion: number;
+  languageSwitch?: boolean;
 }) {
   const [links, setLinks] = useState(initialLinks);
   const version = useRef(initialVersion);
@@ -63,5 +65,13 @@ export function SiteNavigation({
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [locale]);
-  return <SiteNav links={links} theme={theme} locale={locale} alternatePath={alternatePath} />;
+  return (
+    <SiteNav
+      links={links}
+      theme={theme}
+      locale={locale}
+      alternatePath={alternatePath}
+      languageSwitch={languageSwitch}
+    />
+  );
 }

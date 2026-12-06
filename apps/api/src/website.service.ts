@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Database } from './database';
 import { Field, localeSchema, publicFields } from './domain';
+import { withStatus } from './content.service';
 
 const englishNames: Record<string, string> = {
   news: 'Journal',
@@ -258,7 +259,7 @@ export class WebsiteService {
     ]);
     return {
       data: {
-        pages: entries,
+        pages: entries.map(withStatus),
         collections: models.filter((m) => !['pages', 'navigation'].includes(m.key)),
         navigation: nav.data.navigation,
         navigationOrdered: Boolean(ordered),

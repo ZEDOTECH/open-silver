@@ -18,6 +18,7 @@ import { themes } from '../lib/themes';
 type Context = {
   theme: string;
   locale: string;
+  /** Draft preview token, set only while the draft of this page is being shown. */
   preview?: string;
   path?: string;
   alternatePath?: string | null;
@@ -27,15 +28,23 @@ export async function Shell({
   theme,
   locale,
   preview,
+  previewRejected,
   path = '',
   alternatePath,
-}: { children: React.ReactNode } & Context) {
+}: {
+  children: React.ReactNode;
+  /** A preview token was given but does not unlock this page (expired, invalid or another page). */
+  previewRejected?: boolean;
+} & Context) {
   const [site, nav] = await Promise.all([get(`site?locale=${locale}`), loadNavigation(locale)]);
   const data = site.data?.data ?? {};
   const root = `/${theme}/${locale}`;
   return (
     <div className={`site ${theme}`} lang={locale === 'en' ? 'en' : 'zh-Hant'}>
-      {preview && <div className="preview-notice">草稿預覽 · 連結於 5 分鐘後失效 · 不會公開</div>}
+      {preview && <div className="preview-notice">草稿預覽 · 不會公開 · 連結 30 分鐘內有效</div>}
+      {previewRejected && (
+        <div className="preview-notice">預覽連結已失效或不適用此頁，目前顯示線上版本</div>
+      )}
       <SiteHeader
         site={data}
         homeHref={root}
@@ -46,6 +55,8 @@ export async function Shell({
             theme={theme}
             locale={locale}
             alternatePath={alternatePath}
+            // A preview token covers one language only, so there is nothing to switch to.
+            languageSwitch={!preview}
           />
         }
       />
@@ -58,7 +69,8 @@ export async function Shell({
             key={item.id}
             className={theme === item.id ? 'current' : ''}
             aria-current={theme === item.id ? 'page' : undefined}
-            href={`/${item.id}/${locale}${path}`}
+            // While previewing, other designs keep showing the same draft.
+            href={`/${item.id}/${locale}${path}${preview ? '?preview=' + encodeURIComponent(preview) : ''}`}
           >
             <i className="theme-swatch" style={{ background: item.color }} aria-hidden="true" />
             {item.label}

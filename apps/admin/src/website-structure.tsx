@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
+import { collectionPath, entryPath, siteUrl } from '@silver/contracts';
 import { api } from './api';
+import { storedTheme } from './canvas';
+import { StatusPill, translationStatus, WEB_URL } from './status';
 
 export function WebsiteStructure({ select, report }: any) {
   const [structure, setStructure] = useState<any>(null),
     [search, setSearch] = useState('');
+  // Links open the live site in the design last chosen in the page editor.
+  const theme = storedTheme();
   useEffect(() => {
     api('admin/site-structure')
       .then((r) => setStructure(r.data))
@@ -55,26 +60,44 @@ export function WebsiteStructure({ select, report }: any) {
                   <tr key={entry.id}>
                     <td>{entry.translations[0]?.draft.data.title ?? '未命名'}</td>
                     <td>
-                      {entry.translations.map((t: any) => (
-                        <div key={t.locale}>
-                          <span className="locale-chip">{t.locale}</span> /
-                          {(t.published ?? t.draft).slug === 'home'
-                            ? ''
-                            : (t.published ?? t.draft).slug}
-                        </div>
-                      ))}
+                      {entry.translations.map((t: any) => {
+                        const path =
+                          entryPath({
+                            type: 'pages',
+                            id: entry.id,
+                            slug: (t.published ?? t.draft).slug,
+                          }) || '/';
+                        return (
+                          <div key={t.locale}>
+                            <span className="locale-chip">{t.locale}</span>
+                            {t.published ? (
+                              <a
+                                className="text-link small"
+                                href={siteUrl(WEB_URL, theme, t.locale, path === '/' ? '' : path)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="在網站上查看"
+                              >
+                                {path} ↗
+                              </a>
+                            ) : (
+                              <span className="muted"> {path}</span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </td>
                     <td>
-                      {entry.translations.map((t: any) => (
-                        <div key={t.locale}>
-                          {t.locale} ·{' '}
-                          {t.published
-                            ? JSON.stringify(t.draft) === JSON.stringify(t.published)
-                              ? '已發布'
-                              : '已發布／有草稿修改'
-                            : '草稿'}
-                        </div>
-                      ))}
+                      <div className="locale-statuses">
+                        {entry.translations.map((t: any) => (
+                          <div key={t.locale}>
+                            <StatusPill
+                              status={translationStatus(entry, t.locale)}
+                              locale={t.locale}
+                            />
+                          </div>
+                        ))}
+                      </div>
                     </td>
                     <td>
                       <button className="text-link" onClick={() => select('pages', entry.id)}>
@@ -107,7 +130,17 @@ export function WebsiteStructure({ select, report }: any) {
               {structure?.collections.map((model: any) => (
                 <tr key={model.key}>
                   <td>{model.name}</td>
-                  <td>/content/{model.key}</td>
+                  <td>
+                    <a
+                      className="text-link small"
+                      href={siteUrl(WEB_URL, theme, 'zh-TW', collectionPath(model.key))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="在網站上查看"
+                    >
+                      {collectionPath(model.key)} ↗
+                    </a>
+                  </td>
                   <td>/content/{model.key}/內容 ID</td>
                   <td>
                     <button className="text-link" onClick={() => select(model.key)}>

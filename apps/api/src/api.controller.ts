@@ -24,9 +24,15 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { Database } from './database';
 import { listAudit } from './audit';
-import { Security, hashToken, passwordHash, passwordMatches } from './security';
+import {
+  Security,
+  hashToken,
+  passwordHash,
+  passwordMatches,
+  PREVIEW_TTL_SECONDS,
+} from './security';
 import { Prisma } from '@prisma/client';
-import { ContentService } from './content.service';
+import { ContentService, withStatus } from './content.service';
 import { WebsiteService, modelName } from './website.service';
 import { localeSchema, Field } from './domain';
 import { settings } from './config';
@@ -200,10 +206,12 @@ export class ApiController {
     @Param('id') id: string,
   ) {
     return {
-      data: await this.db.entry.findFirstOrThrow({
-        where: { id, model: { key: type } },
-        include: { translations: true },
-      }),
+      data: withStatus(
+        await this.db.entry.findFirstOrThrow({
+          where: { id, model: { key: type } },
+          include: { translations: true },
+        }),
+      ),
     };
   }
   @Post('admin/content/:type') async create(
@@ -318,7 +326,9 @@ export class ApiController {
   ) {
     const { locale } = z.object({ locale: localeSchema }).parse(body);
     await this.content.preview(id, locale);
-    return { data: { token: this.security.signPreview(id, locale), expiresIn: 300 } };
+    return {
+      data: { token: this.security.signPreview(id, locale), expiresIn: PREVIEW_TTL_SECONDS },
+    };
   }
   @Get('preview') async preview(
     @Query('token') token: string,
@@ -351,11 +361,32 @@ export class ApiController {
     }
     return this.content.published(type, query);
   }
-  @Get('content/:type/:id') async detail(
+  /**
+   * A `preview` token marks the response private and, when it is valid and scoped to exactly this
+   * entry and locale, swaps in the draft (`preview.expiresAt` says so). Anything else falls back to
+   * the published version, so an expired link shows the live page (or 404 when there is none).
+   */
+  previewHeaders(res: Response) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+  }
+  @Get('content/:type/:id')
+  @ApiQuery({ name: 'locale', required: false, enum: ['zh-TW', 'en'] })
+  @ApiQuery({ name: 'preview', required: false, description: '草稿預覽憑證（後台產生）' })
+  async detail(
     @Param('type') type: string,
     @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
     @Query('locale') locale = 'zh-TW',
+    @Query('preview') preview?: string,
   ) {
+    if (preview !== undefined) {
+      this.previewHeaders(res);
+      localeSchema.parse(locale);
+      const scope = this.security.previewScope(preview);
+      const draft = await this.content.previewDetail(scope, type, id, locale);
+      if (draft) return { data: draft, preview: { expiresAt: new Date(scope!.exp).toISOString() } };
+    }
     if (type === 'navigation') {
       const result = await this.website.structure(locale);
       const item = result.data.navigation?.find((n: any) => n.id === id);
@@ -397,8 +428,22 @@ export class ApiController {
       },
     };
   }
-  @Get('pages') async pages(@Query() query: Record<string, string>) {
+  @Get('pages')
+  @ApiQuery({ name: 'preview', required: false, description: '草稿預覽憑證（後台產生）' })
+  async pages(@Query() query: Record<string, string>, @Res({ passthrough: true }) res: Response) {
     const path = query.path ?? query.slug;
+    if (query.preview !== undefined) {
+      this.previewHeaders(res);
+      const locale = localeSchema.parse(query.locale ?? 'zh-TW');
+      const scope = this.security.previewScope(query.preview);
+      const draft = path ? await this.content.previewPage(scope, path, locale) : null;
+      if (draft)
+        return {
+          data: [draft],
+          meta: { page: 1, pageSize: 1, total: 1 },
+          preview: { expiresAt: new Date(scope!.exp).toISOString() },
+        };
+    }
     const result = await this.content.published('pages', { ...query, slug: path });
     if (path && !result.data.length) {
       const alias = await this.db.pageRedirect.findUnique({

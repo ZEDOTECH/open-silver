@@ -502,6 +502,64 @@ h3 {
   background: #f7f0df;
   color: #79632e;
 }
+/* Publication states (shared wording: PUBLISH_STATUS_LABELS in @silver/contracts). */
+.pill.blue {
+  background: #e6eef5;
+  color: #345a7a;
+}
+.pill.grey {
+  background: #eeeeec;
+  color: #6b6d69;
+}
+.pill.blue:before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 5px;
+}
+.status-pill b {
+  font-weight: 600;
+  margin-right: 6px;
+}
+.publish-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+.publish-status .text-link {
+  padding: 0;
+}
+.publish-status.other {
+  font-size: var(--text-caption);
+}
+.locale-statuses {
+  display: grid;
+  gap: 5px;
+}
+.locale-statuses > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.text-link.small {
+  font-size: var(--text-caption);
+  padding: 2px 4px;
+}
+.editor-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.editor-status i {
+  font-style: normal;
+  font-size: var(--text-caption);
+  color: #79632e;
+}
 .banner-art {
   width: 44%;
   position: relative;
@@ -1202,6 +1260,14 @@ tbody tr:hover {
 .editor-bar strong {
   font-size: var(--text-caption);
   color: #f1d791;
+}
+.editor-bar strong.error {
+  color: #ffc2b4;
+}
+.editor-bar a {
+  color: white;
+  font-size: var(--text-caption);
+  margin-left: auto;
 }
 .canvas-theme {
   display: inline-flex;

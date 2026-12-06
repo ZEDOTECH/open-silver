@@ -31,6 +31,8 @@ import { confirmLeave, useUnsaved } from './unsaved';
 import { Pagination } from './pagination';
 import { AssetPicker } from './asset-picker';
 import { PageEditor } from './editor';
+import { storedTheme } from './canvas';
+import { openPreview, StatusPill, translationStatus, ViewOnSite, liveUrl } from './status';
 import './style.css';
 import { RichInput } from './rich-input';
 import { AdminBrand } from './brand';
@@ -688,13 +690,14 @@ function Contents({ model, models, report, notify, initialId }: any) {
       if (manageBusy) setBusy(false);
     }
   }
-  async function publish(unpublish = false) {
+  /** Save (unless unpublishing) and change the publication of this locale; throws on failure. */
+  async function changePublication(unpublish = false, page = form.page) {
     setBusy(true);
     try {
       let revision = form.expectedRevision,
         id = current.id;
       if (!unpublish) {
-        const result = await save(form.page, false);
+        const result = await save(page, false);
         revision = result.revision;
         id = result.entryId;
       }
@@ -703,14 +706,30 @@ function Contents({ model, models, report, notify, initialId }: any) {
         send('POST', { locale, expectedRevision: revision }),
       );
       await load();
-      open((await api(`admin/content/${model.key}/${id}`)).data);
+      const entry = (await api(`admin/content/${model.key}/${id}`)).data;
+      open(entry);
       notify(unpublish ? '此語言版本已下架' : '內容已發布');
-    } catch (e) {
-      report(e);
+      return entry;
     } finally {
       setBusy(false);
     }
   }
+  async function publish(unpublish = false) {
+    try {
+      await changePublication(unpublish);
+    } catch (e) {
+      report(e);
+    }
+  }
+  /** Save the draft and open it on its real page URL with a preview token. */
+  async function preview(page = form.page, theme: string = storedTheme()) {
+    await openPreview(model.key, locale, theme, async () => {
+      const saved = await save(page);
+      return { entryId: saved.entryId, slug: saved.slug };
+    });
+  }
+  const translation = current?.translations?.find((t: any) => t.locale === locale);
+  const status = current?.id ? translationStatus(current, locale) : null;
   if (form)
     return (
       <>
@@ -811,20 +830,28 @@ function Contents({ model, models, report, notify, initialId }: any) {
           <aside className="editor-side">
             <section className="panel form-panel">
               <h3>發布設定</h3>
-              <span
-                className={
-                  'pill ' +
-                  (current.translations?.find((t: any) => t.locale === locale)?.published
-                    ? 'green'
-                    : 'amber')
-                }
-              >
-                {current.translations?.find((t: any) => t.locale === locale)?.published
-                  ? '此語言已發布'
-                  : '此語言為草稿'}
-              </span>
+              <div className="publish-status">
+                <StatusPill status={status ?? 'draft'} locale={locale} />
+                {translation?.publishedAt && status !== 'draft' && (
+                  <span className="muted">
+                    上次發布 {new Date(translation.publishedAt).toLocaleString('zh-TW')}
+                  </span>
+                )}
+                <ViewOnSite type={model.key} entry={current} locale={locale} />
+              </div>
+              {current.id && (
+                <div className="publish-status other">
+                  <span className="muted">其他語言</span>
+                  {(['zh-TW', 'en'] as Locale[])
+                    .filter((l) => l !== locale)
+                    .map((l) => (
+                      <StatusPill key={l} status={translationStatus(current, l)} locale={l} />
+                    ))}
+                </div>
+              )}
               <p className="muted">
                 修訂版本 {form.expectedRevision} · {locale}
+                {dirty ? ' · 有未儲存的修改' : ''}
               </p>
               <button className="button full" disabled={busy} onClick={() => publish()}>
                 儲存並發布 <ArrowUpRight size={16} />
@@ -857,22 +884,7 @@ function Contents({ model, models, report, notify, initialId }: any) {
                   <button
                     className="button secondary full"
                     disabled={busy}
-                    onClick={async () => {
-                      try {
-                        const saved = await save();
-                        const r = await api(
-                          `admin/entries/${saved.entryId}/preview`,
-                          send('POST', { locale }),
-                        );
-                        window.open(
-                          `${import.meta.env.VITE_WEB_URL ?? 'http://localhost:3000'}/preview?token=${encodeURIComponent(r.data.token)}`,
-                          '_blank',
-                          'noopener',
-                        );
-                      } catch (e) {
-                        report(e);
-                      }
-                    }}
+                    onClick={() => preview().catch(report)}
                   >
                     儲存並預覽
                   </button>
@@ -929,10 +941,17 @@ function Contents({ model, models, report, notify, initialId }: any) {
                   }
                 : null)
             }
+            status={status}
+            dirty={dirty}
+            liveUrl={(theme) => liveUrl(model.key, current, locale, theme)}
             onChange={(page) => setForm((old: any) => ({ ...old, page }))}
             onClose={() => setEditor(false)}
             onSave={async (page) => {
               await save(page);
+            }}
+            onPreview={(page, theme) => preview(page, theme)}
+            onPublish={async (page) => {
+              await changePublication(false, page);
             }}
           />
         )}
@@ -1034,8 +1053,7 @@ function Contents({ model, models, report, notify, initialId }: any) {
               <tr>
                 {model.key === 'pages' && !showArchived && <th>排序</th>}
                 <th>內容名稱</th>
-                <th>語言</th>
-                <th>發布狀態</th>
+                <th>語言與發布狀態</th>
                 <th>建立日期</th>
                 <th>操作</th>
               </tr>
@@ -1093,20 +1111,24 @@ function Contents({ model, models, report, notify, initialId }: any) {
                     </button>
                   </td>
                   <td>
-                    {e.translations.map((t: any) => (
-                      <span className="locale-chip" key={t.locale}>
-                        {t.locale}
-                      </span>
-                    ))}
-                  </td>
-                  <td>
-                    <span
-                      className={
-                        'pill ' + (e.translations.some((t: any) => t.published) ? 'green' : 'amber')
-                      }
-                    >
-                      {e.translations.some((t: any) => t.published) ? '已發布' : '草稿'}
-                    </span>
+                    {e.archived ? (
+                      <StatusPill status="archived" />
+                    ) : (
+                      <div className="locale-statuses">
+                        {e.translations.map((t: any) => (
+                          <div key={t.locale}>
+                            <StatusPill status={translationStatus(e, t.locale)} locale={t.locale} />
+                            <ViewOnSite
+                              type={model.key}
+                              entry={e}
+                              locale={t.locale}
+                              label="查看 ↗"
+                              className="text-link small"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </td>
                   <td>{new Date(e.createdAt).toLocaleDateString('zh-TW')}</td>
                   <td>

@@ -72,12 +72,15 @@ export function SiteNav({
   theme,
   locale,
   alternatePath,
+  languageSwitch = true,
 }: {
   links: NavLink[];
   theme: string;
   locale: string;
   /** Path of this page in the other language; null when there is no translation. */
   alternatePath?: string | null;
+  /** Hide the language link (e.g. during a single-language draft preview). */
+  languageSwitch?: boolean;
 }) {
   return (
     <nav aria-label="網站導覽">
@@ -86,20 +89,22 @@ export function SiteNav({
           {link.title}
         </a>
       ))}
-      <a
-        className="language"
-        title={
-          alternatePath === null
-            ? locale === 'en'
-              ? 'This page has no Chinese translation. Visit the Chinese homepage.'
-              : '此頁尚無英文翻譯，前往英文首頁。'
-            : '切換此頁語言'
-        }
-        href={`/${theme}/${locale === 'en' ? 'zh-TW' : 'en'}${alternatePath ?? ''}`}
-      >
-        {locale === 'en' ? '中文' : 'EN'}
-        {alternatePath === null ? (locale === 'en' ? ' · 首頁' : ' · Home') : ''} ↗
-      </a>
+      {languageSwitch && (
+        <a
+          className="language"
+          title={
+            alternatePath === null
+              ? locale === 'en'
+                ? 'This page has no Chinese translation. Visit the Chinese homepage.'
+                : '此頁尚無英文翻譯，前往英文首頁。'
+              : '切換此頁語言'
+          }
+          href={`/${theme}/${locale === 'en' ? 'zh-TW' : 'en'}${alternatePath ?? ''}`}
+        >
+          {locale === 'en' ? '中文' : 'EN'}
+          {alternatePath === null ? (locale === 'en' ? ' · 首頁' : ' · Home') : ''} ↗
+        </a>
+      )}
     </nav>
   );
 }

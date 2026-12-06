@@ -1188,6 +1188,222 @@ test(
         },
       );
       await t.test(
+        'preview tokens unlock only their own entry and locale draft on the public routes',
+        async () => {
+          const model = await request('admin/models', 'POST', {
+            expectedVersion: 0,
+            definition: {
+              key: 'preview_cases',
+              name: '預覽案例',
+              fields: [{ key: 'title', label: '標題', type: 'text', required: true, public: true }],
+            },
+          });
+          assert.equal(model.status, 201, JSON.stringify(model.data));
+          const create = async (slug: string, title: string, type = 'preview_cases') => {
+            const r = await request('admin/content/' + type, 'POST', {
+              locale: 'zh-TW',
+              slug,
+              data: { title },
+              expectedRevision: 0,
+            });
+            assert.equal(r.status, 201, JSON.stringify(r.data));
+            return r.data.data.entryId as string;
+          };
+          const edit = async (entryId: string, slug: string, title: string, revision: number) => {
+            const r = await request('admin/content/preview_cases/' + entryId, 'PUT', {
+              locale: 'zh-TW',
+              slug,
+              data: { title },
+              expectedRevision: revision,
+            });
+            assert.equal(r.status, 200, JSON.stringify(r.data));
+          };
+          const publish = async (entryId: string, revision: number) =>
+            assert.equal(
+              (
+                await request(`admin/entries/${entryId}/publish`, 'POST', {
+                  locale: 'zh-TW',
+                  expectedRevision: revision,
+                })
+              ).status,
+              201,
+            );
+          // A: published, then edited (draft differs). B: the same. C: never published.
+          const a = await create('a', 'A 線上');
+          await publish(a, 1);
+          await edit(a, 'a', 'A 草稿', 2);
+          const b = await create('b', 'B 線上');
+          await publish(b, 1);
+          await edit(b, 'b', 'B 草稿', 2);
+          const c = await create('c', 'C 草稿');
+          const sign = async (entryId: string, locale = 'zh-TW') => {
+            const r = await request(`admin/entries/${entryId}/preview`, 'POST', { locale });
+            assert.equal(r.status, 201, JSON.stringify(r.data));
+            assert.equal(r.data.data.expiresIn, 1800);
+            return r.data.data.token as string;
+          };
+          const tokenA = await sign(a);
+          const exp = JSON.parse(Buffer.from(tokenA.split('.')[0], 'base64url').toString()).exp;
+          assert.ok(exp > Date.now() + 29 * 60000 && exp <= Date.now() + 30 * 60000);
+          const detail = (entryId: string, token?: string, locale = 'zh-TW') =>
+            request(
+              `content/preview_cases/${entryId}?locale=${locale}` +
+                (token === undefined ? '' : '&preview=' + encodeURIComponent(token)),
+              'GET',
+              undefined,
+              false,
+            );
+
+          const draft = await detail(a, tokenA);
+          assert.equal(draft.status, 200);
+          assert.equal(draft.data.data.data.title, 'A 草稿');
+          assert.ok(Date.parse(draft.data.preview.expiresAt) > Date.now());
+          assert.match(draft.headers.get('cache-control')!, /no-store/);
+          assert.equal(draft.headers.get('referrer-policy'), 'no-referrer');
+          // Without a token the same route stays on the published version.
+          const live = await detail(a);
+          assert.equal(live.data.data.data.title, 'A 線上');
+          assert.equal(live.data.preview, undefined);
+          // The token never unlocks another entry, another locale or another model's route.
+          const other = await detail(b, tokenA);
+          assert.equal(other.status, 200);
+          assert.equal(other.data.data.data.title, 'B 線上');
+          assert.equal(other.data.preview, undefined);
+          assert.match(other.headers.get('cache-control')!, /no-store/);
+          assert.equal((await detail(a, tokenA, 'en')).status, 404);
+          assert.equal(
+            (
+              await request(
+                `content/cases/${a}?locale=zh-TW&preview=${encodeURIComponent(tokenA)}`,
+                'GET',
+                undefined,
+                false,
+              )
+            ).status,
+            404,
+          );
+          // Invalid or expired tokens fall back to the published version (404 without one).
+          const bad = await detail(a, tokenA + 'x');
+          assert.equal(bad.data.data.data.title, 'A 線上');
+          assert.equal(bad.data.preview, undefined);
+          assert.equal((await detail(a, 'garbage')).data.data.data.title, 'A 線上');
+          const expiredPayload = Buffer.from(
+            JSON.stringify({ entryId: a, locale: 'zh-TW', exp: Date.now() - 1000 }),
+          ).toString('base64url');
+          const expired =
+            expiredPayload +
+            '.' +
+            createHmac('sha256', process.env.SESSION_SECRET!)
+              .update(expiredPayload)
+              .digest('base64url');
+          assert.equal((await detail(a, expired)).data.data.data.title, 'A 線上');
+          const tokenC = await sign(c);
+          assert.equal((await detail(c)).status, 404);
+          assert.equal((await detail(c, tokenC)).data.data.data.title, 'C 草稿');
+          assert.equal((await detail(c, tokenA)).status, 404);
+          const expiredCPayload = Buffer.from(
+            JSON.stringify({ entryId: c, locale: 'zh-TW', exp: Date.now() - 1000 }),
+          ).toString('base64url');
+          const expiredC =
+            expiredCPayload +
+            '.' +
+            createHmac('sha256', process.env.SESSION_SECRET!)
+              .update(expiredCPayload)
+              .digest('base64url');
+          assert.equal((await detail(c, expiredC)).status, 404);
+
+          // Pages: the token unlocks the page draft at the draft's own path only.
+          const livePage = await create('preview-live-page', '線上頁面', 'pages');
+          await publish(livePage, 1);
+          const page = await create('preview-draft-page', '草稿頁面', 'pages');
+          const tokenPage = await sign(page);
+          const pages = (path: string, token?: string) =>
+            request(
+              `pages?locale=zh-TW&path=${encodeURIComponent(path)}` +
+                (token === undefined ? '' : '&preview=' + encodeURIComponent(token)),
+              'GET',
+              undefined,
+              false,
+            );
+          assert.equal((await pages('preview-draft-page')).data.data.length, 0);
+          const pageDraft = await pages('preview-draft-page', tokenPage);
+          assert.equal(pageDraft.data.data[0].id, page);
+          assert.equal(pageDraft.data.data[0].data.title, '草稿頁面');
+          assert.ok(pageDraft.data.preview.expiresAt);
+          assert.match(pageDraft.headers.get('cache-control')!, /no-store/);
+          assert.equal((await pages('preview-draft-page', tokenA)).data.data.length, 0);
+          assert.equal((await pages('preview-draft-page', tokenPage + 'x')).data.data.length, 0);
+          const elsewhere = await pages('preview-live-page', tokenPage);
+          assert.equal(elsewhere.data.data[0].data.title, '線上頁面');
+          assert.equal(elsewhere.data.preview, undefined);
+          // Public responses without a preview token are unchanged.
+          assert.equal((await pages('preview-live-page')).data.preview, undefined);
+
+          // Legacy /preview still resolves the token (the web app redirects it to the real URL).
+          const legacy = await request('preview?token=' + encodeURIComponent(tokenA));
+          assert.equal(legacy.data.data.id, a);
+          assert.equal(legacy.data.data.slug, 'a');
+        },
+      );
+      await t.test(
+        'admin responses report per-locale publication status and unpublished changes',
+        async () => {
+          const ids = Object.fromEntries(
+            (await request('admin/content/preview_cases?pageSize=100')).data.data.map((e: any) => [
+              e.translations[0].draft.data.title,
+              e,
+            ]),
+          );
+          const a = ids['A 草稿'],
+            c = ids['C 草稿'];
+          assert.equal(a.translations[0].status, 'changed');
+          assert.equal(a.translations[0].hasUnpublishedChanges, true);
+          assert.ok(a.translations[0].publishedAt);
+          assert.equal(c.translations[0].status, 'draft');
+          assert.equal(c.translations[0].hasUnpublishedChanges, false);
+          // Publishing makes the draft live; the publish and detail responses agree.
+          const published = await request(`admin/entries/${a.id}/publish`, 'POST', {
+            locale: 'zh-TW',
+            expectedRevision: a.translations[0].revision,
+          });
+          assert.equal(published.status, 201);
+          assert.equal(published.data.data.status, 'published');
+          const entry = (await request('admin/content/preview_cases/' + a.id)).data.data;
+          assert.equal(entry.translations[0].status, 'published');
+          assert.equal(entry.translations[0].hasUnpublishedChanges, false);
+          // Saving an edit reports the unpublished change immediately.
+          const saved = await request('admin/content/preview_cases/' + a.id, 'PUT', {
+            locale: 'zh-TW',
+            slug: 'a',
+            data: { title: 'A 再次修改' },
+            expectedRevision: entry.translations[0].revision,
+          });
+          assert.equal(saved.data.data.status, 'changed');
+          // Saving a draft identical to the live version is not an unpublished change.
+          const reverted = await request('admin/content/preview_cases/' + a.id, 'PUT', {
+            locale: 'zh-TW',
+            slug: 'a',
+            data: { title: 'A 草稿' },
+            expectedRevision: saved.data.data.revision,
+          });
+          assert.equal(reverted.data.data.status, 'published');
+          // Archiving applies to every locale.
+          assert.equal((await request(`admin/entries/${c.id}/archive`, 'POST')).status, 201);
+          const archived = (await request('admin/content/preview_cases?archived=true')).data.data;
+          assert.equal(archived.find((e: any) => e.id === c.id).translations[0].status, 'archived');
+          // Website structure exposes the same status for pages.
+          const structure = (await request('admin/site-structure')).data.data;
+          const draftPage = structure.pages.find(
+            (p: any) => p.translations[0].draft.slug === 'preview-draft-page',
+          );
+          assert.equal(draftPage.translations[0].status, 'draft');
+          const livePage = structure.pages.find(
+            (p: any) => p.translations[0].draft.slug === 'preview-live-page',
+          );
+          assert.equal(livePage.translations[0].status, 'published');
+        },
+      );
+      await t.test(
         'database snapshot restores users, content, media metadata and pages',
         async () => {
           await db.$disconnect();
