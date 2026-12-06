@@ -23,7 +23,7 @@
     "@scalar/api-reference": "^1.76.0",
     "@scalar/nestjs-api-reference": "^1.2.31",
     "cookie-parser": "^1.4.7",
-    "dotenv": "^17.2.3",
+    "dotenv": "^18.0.10",
     "express": "5.2.1",
     "helmet": "^8.1.0",
     "reflect-metadata": "^0.2.2",
