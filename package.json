@@ -17,6 +17,6 @@
     "test:demo": "pnpm --filter @silver/api test:demo"
   },
   "devDependencies": {
-    "prettier": "3.8.3"
+    "prettier": "3.10.2"
   }
 }
